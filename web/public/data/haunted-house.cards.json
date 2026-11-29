@@ -1,0 +1,707 @@
+[
+    {
+        "hops":  [
+                     {
+                         "seq":  0,
+                         "depth":  0,
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.HauntedHouseTour#visit(Ljava/lang/String;)Ljava/lang/String;",
+                         "loc":  {
+                                     "line":  11,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/HauntedHouseTour.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/HauntedHouseTour.java#L11"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "confidence":  1.0,
+                         "role":  "ENTRY"
+                     },
+                     {
+                         "viaEdge":  "sha256:cb315b34528c74c1ade0411b093a20a910d9736da72627fcc90496c5a36d72df",
+                         "loc":  {
+                                     "line":  17,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/HauntingService.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/HauntingService.java#L17"
+                                 },
+                         "confidence":  0.999865,
+                         "aspects":  [
+                                         {
+                                             "detail":  "branches=1",
+                                             "loc":  {
+                                                         "line":  17,
+                                                         "file":  "dev/ghostmap/fixtures/hauntedhouse/HauntingService.java",
+                                                         "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/dev/ghostmap/fixtures/hauntedhouse/HauntingService.java#L17"
+                                                     },
+                                             "kind":  "BRANCH"
+                                         },
+                                         {
+                                             "detail":  "@Transactional",
+                                             "loc":  {
+                                                         "line":  17,
+                                                         "file":  "dev/ghostmap/fixtures/hauntedhouse/HauntingService.java",
+                                                         "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/dev/ghostmap/fixtures/hauntedhouse/HauntingService.java#L17"
+                                                     },
+                                             "kind":  "TRANSACTION"
+                                         }
+                                     ],
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.HauntingService#recordSighting(Ljava/lang/String;)Ljava/lang/String;",
+                         "seq":  1,
+                         "depth":  1,
+                         "role":  "SERVICE",
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "WIRING",
+                                            "RUNTIME"
+                                        ]
+                     },
+                     {
+                         "viaEdge":  "sha256:99e8433dc1f8864b6b24b617d0395c41f142545bea50b6338169c35bbfe8d0bd",
+                         "loc":  {
+                                     "line":  24,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/JdbcSpiritRepository.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/JdbcSpiritRepository.java#L24"
+                                 },
+                         "confidence":  0.999865,
+                         "aspects":  [
+                                         {
+                                             "detail":  "jdbc:spirits (JdbcTemplate.update)",
+                                             "loc":  {
+                                                         "line":  26,
+                                                         "file":  "dev/ghostmap/fixtures/hauntedhouse/JdbcSpiritRepository.java",
+                                                         "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/dev/ghostmap/fixtures/hauntedhouse/JdbcSpiritRepository.java#L26"
+                                                     },
+                                             "kind":  "DB_ACCESS"
+                                         }
+                                     ],
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.JdbcSpiritRepository#save(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)V",
+                         "seq":  2,
+                         "depth":  2,
+                         "role":  "DAO",
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "WIRING",
+                                            "RUNTIME"
+                                        ]
+                     },
+                     {
+                         "confidence":  0.9994825,
+                         "viaEdge":  "sha256:57ca1800461d47bccdca0d92933522e643158187f2345f2d5b57aed274349ec0",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.WhisperingAnnouncer#announce(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  3,
+                         "loc":  {
+                                     "line":  7,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/WhisperingAnnouncer.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/WhisperingAnnouncer.java#L7"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "WIRING",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  2,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.999325,
+                         "viaEdge":  "sha256:c0b6e940021b4dd539b07eb5dcbffe2b043a9cf9dcbfa3f48592c643915cbc7e",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.Spirit#setName(Ljava/lang/String;)V",
+                         "seq":  4,
+                         "loc":  {
+                                     "line":  5,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java#L5"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  2,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.9,
+                         "viaEdge":  "sha256:685260ae7ea47c3d6ba207a3c51bce4de3bb109acae3406b9ccd477f331b1268",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.Spirit#\u003cinit\u003e()V",
+                         "seq":  5,
+                         "loc":  {
+                                     "line":  5,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java#L5"
+                                 },
+                         "provenance":  [
+                                            "BYTECODE"
+                                        ],
+                         "depth":  2,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.999325,
+                         "viaEdge":  "sha256:90f249cd4b8d5c9b80d15fc1bf85282571057c1e1934b7218f704bea18796987",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.Spirit#getName()Ljava/lang/String;",
+                         "seq":  6,
+                         "loc":  {
+                                     "line":  8,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java#L8"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  3,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.9,
+                         "viaEdge":  "sha256:04d6b450b2296d93662c1d1bd119225cd5ffd94604f851076c79a25a15b82661",
+                         "nodeId":  "x:jdbc:spirits",
+                         "seq":  7,
+                         "loc":  {
+                                     "file":  "classes/dev/ghostmap/fixtures/hauntedhouse/JdbcSpiritRepository.class",
+                                     "line":  17
+                                 },
+                         "provenance":  [
+                                            "BYTECODE"
+                                        ],
+                         "depth":  3,
+                         "role":  "DB"
+                     }
+                 ],
+        "cardId":  "sha256:5aa5e340ff653241635f5d9b3fbced7c0852ce9e725b025f8dbf975e89210969",
+        "codeVersion":  {
+                            "classHash":  "sha256:7b653679fbad1417e84c45350bbc6ebdb9cb7b50df03fedfb637caad76e7298d",
+                            "commit":  "69030a517c74bd4871f434d5256b16ffbc9c6b8c",
+                            "repo":  "https://github.com/xiongxi111-gif/ghost-map.git",
+                            "dirty":  false
+                        },
+        "gaps":  [
+
+                 ],
+        "snapshotId":  "sha256:f6439755e717520f70a97ca126aa613557858bcab49a8e26377add6721f61628",
+        "schema":  "ghostmap.card/v1",
+        "entry":  {
+                      "trigger":  "dev.ghostmap.fixtures.hauntedhouse.HauntedHouseTour#visit",
+                      "kind":  "MAIN",
+                      "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.HauntedHouseTour#visit(Ljava/lang/String;)Ljava/lang/String;"
+                  },
+        "summary":  {
+                        "touches":  [
+                                        "jdbc:spirits (JdbcTemplate.update)",
+                                        "x:jdbc:spirits"
+                                    ],
+                        "hopCount":  8,
+                        "minConfidence":  0.9
+                    }
+    },
+    {
+        "hops":  [
+                     {
+                         "seq":  0,
+                         "depth":  0,
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.BeanSummoner#summonKnown(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "loc":  {
+                                     "line":  12,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/BeanSummoner.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/BeanSummoner.java#L12"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "confidence":  1.0,
+                         "role":  "ENTRY"
+                     },
+                     {
+                         "confidence":  0.999325,
+                         "viaEdge":  "sha256:82fff0b96790cb48f9743098832bdf6d99ed9157a90e6849bccf0c5ed4cf54e5",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.EchoChamber#echo(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  1,
+                         "loc":  {
+                                     "line":  15,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/EchoChamber.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/EchoChamber.java#L15"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  1,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.9865,
+                         "viaEdge":  "sha256:31ec553d35305b0ae9d29fedfa3bc6c63160fc767f878d2ce7f1d0389cd0ed4c",
+                         "nodeId":  "b:haunted-house-context.xml#ancestralEcho",
+                         "seq":  2,
+                         "loc":  {
+                                     "line":  13,
+                                     "file":  "fixtures/haunted-house/src/main/resources/haunted-house-context.xml",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/resources/haunted-house-context.xml#L13"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "WIRING"
+                                        ],
+                         "depth":  1,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.9994825,
+                         "viaEdge":  "sha256:0a1c114b06d28e0aa13d30816fd69bc16c752450aa93a8e82e639d08b20a5dfa",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.RattlingAnnouncer#announce(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  3,
+                         "loc":  {
+                                     "line":  7,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/RattlingAnnouncer.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/RattlingAnnouncer.java#L7"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "WIRING",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  2,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.8,
+                         "viaEdge":  "sha256:d3ea015ce632a491df90316a40417176879b1ffbcacbc400c3eba51a6d03fbeb",
+                         "nodeId":  "t:dev.ghostmap.fixtures.hauntedhouse.EchoChamber",
+                         "seq":  4,
+                         "loc":  {
+                                     "line":  3,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/EchoChamber.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/EchoChamber.java#L3"
+                                 },
+                         "provenance":  [
+                                            "WIRING"
+                                        ],
+                         "depth":  2,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.999325,
+                         "viaEdge":  "sha256:522033916a15b6d7e8813b822fe20728cef625e3ede11be7e401a1ddf7392974",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.Spirit#getName()Ljava/lang/String;",
+                         "seq":  5,
+                         "loc":  {
+                                     "line":  8,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java#L8"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  3,
+                         "role":  "OTHER"
+                     }
+                 ],
+        "cardId":  "sha256:db8c3e5a860fbae57256cb7606dba0f76e0b5ffcebb52537ee152bb829d2b457",
+        "codeVersion":  {
+                            "classHash":  "sha256:7b653679fbad1417e84c45350bbc6ebdb9cb7b50df03fedfb637caad76e7298d",
+                            "commit":  "69030a517c74bd4871f434d5256b16ffbc9c6b8c",
+                            "repo":  "https://github.com/xiongxi111-gif/ghost-map.git",
+                            "dirty":  false
+                        },
+        "gaps":  [
+
+                 ],
+        "snapshotId":  "sha256:f6439755e717520f70a97ca126aa613557858bcab49a8e26377add6721f61628",
+        "schema":  "ghostmap.card/v1",
+        "entry":  {
+                      "trigger":  "dev.ghostmap.fixtures.hauntedhouse.BeanSummoner#summonKnown",
+                      "kind":  "MAIN",
+                      "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.BeanSummoner#summonKnown(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                  },
+        "summary":  {
+                        "touches":  [
+
+                                    ],
+                        "hopCount":  6,
+                        "minConfidence":  0.8
+                    }
+    },
+    {
+        "hops":  [
+                     {
+                         "seq":  0,
+                         "depth":  0,
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.BeanSummoner#summonChosen(Ljava/lang/String;Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "loc":  {
+                                     "line":  17,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/BeanSummoner.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/BeanSummoner.java#L17"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "confidence":  1.0,
+                         "role":  "ENTRY"
+                     },
+                     {
+                         "confidence":  0.9974125,
+                         "viaEdge":  "sha256:4f55b153cc58e626ae358a48082a457600575459bd5bd293787db57c292f4b5b",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.WhisperingAnnouncer#announce(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  1,
+                         "loc":  {
+                                     "line":  7,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/WhisperingAnnouncer.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/WhisperingAnnouncer.java#L7"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  1,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.74125,
+                         "viaEdge":  "sha256:e5196ba246f73d031ea44e23960982bda4122a4d3e6bd0ccb7bdf0b0b7e1835f",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.RattlingAnnouncer#announce(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  2,
+                         "loc":  {
+                                     "line":  7,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/RattlingAnnouncer.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/RattlingAnnouncer.java#L7"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE"
+                                        ],
+                         "depth":  1,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.999325,
+                         "viaEdge":  "sha256:b47ae8ae78737ea08c7127cee448c7a634a6fdfbac3900b9d39ee93cfcbb2cb3",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.Spirit#getName()Ljava/lang/String;",
+                         "seq":  3,
+                         "loc":  {
+                                     "line":  8,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java#L8"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  2,
+                         "role":  "OTHER"
+                     }
+                 ],
+        "cardId":  "sha256:dba0943233a410d00dfa8eb04c4ecb302ec146695f158802b3814a5cd3e60458",
+        "codeVersion":  {
+                            "classHash":  "sha256:7b653679fbad1417e84c45350bbc6ebdb9cb7b50df03fedfb637caad76e7298d",
+                            "commit":  "69030a517c74bd4871f434d5256b16ffbc9c6b8c",
+                            "repo":  "https://github.com/xiongxi111-gif/ghost-map.git",
+                            "dirty":  false
+                        },
+        "gaps":  [
+                     {
+                         "loc":  {
+                                     "line":  18,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/BeanSummoner.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/BeanSummoner.java#L18"
+                                 },
+                         "phantomsObserved":  [
+
+                                              ],
+                         "dispatch":  "DYNAMIC",
+                         "siteId":  "s:m:dev.ghostmap.fixtures.hauntedhouse.BeanSummoner#summonChosen(Ljava/lang/String;Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;@5",
+                         "fromNodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.BeanSummoner#summonChosen(Ljava/lang/String;Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                     }
+                 ],
+        "snapshotId":  "sha256:f6439755e717520f70a97ca126aa613557858bcab49a8e26377add6721f61628",
+        "schema":  "ghostmap.card/v1",
+        "entry":  {
+                      "trigger":  "dev.ghostmap.fixtures.hauntedhouse.BeanSummoner#summonChosen",
+                      "kind":  "MAIN",
+                      "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.BeanSummoner#summonChosen(Ljava/lang/String;Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                  },
+        "summary":  {
+                        "touches":  [
+
+                                    ],
+                        "hopCount":  4,
+                        "minConfidence":  0.74125
+                    }
+    },
+    {
+        "hops":  [
+                     {
+                         "confidence":  1.0,
+                         "aspects":  [
+                                         {
+                                             "detail":  "branches=1",
+                                             "loc":  {
+                                                         "line":  13,
+                                                         "file":  "dev/ghostmap/fixtures/hauntedhouse/HauntingRegistry.java",
+                                                         "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/dev/ghostmap/fixtures/hauntedhouse/HauntingRegistry.java#L13"
+                                                     },
+                                             "kind":  "BRANCH"
+                                         }
+                                     ],
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.HauntingRegistry#dispatch(Ljava/lang/String;Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  0,
+                         "loc":  {
+                                     "line":  13,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/HauntingRegistry.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/HauntingRegistry.java#L13"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  0,
+                         "role":  "ENTRY"
+                     },
+                     {
+                         "confidence":  0.9974125,
+                         "viaEdge":  "sha256:fb0112530993a60c4e9c5fd2ae440dfb64139d0f42bd4cb8db8f6ef45718df93",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.RattlingAnnouncer#announce(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  1,
+                         "loc":  {
+                                     "line":  7,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/RattlingAnnouncer.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/RattlingAnnouncer.java#L7"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  1,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.74125,
+                         "viaEdge":  "sha256:b99a67bfb5bd1b6f9a56db8b5e81f0ccde9b45cf12f42bf7dcc0998d2a86cf7c",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.WhisperingAnnouncer#announce(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  2,
+                         "loc":  {
+                                     "line":  7,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/WhisperingAnnouncer.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/WhisperingAnnouncer.java#L7"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE"
+                                        ],
+                         "depth":  1,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.999325,
+                         "viaEdge":  "sha256:522033916a15b6d7e8813b822fe20728cef625e3ede11be7e401a1ddf7392974",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.Spirit#getName()Ljava/lang/String;",
+                         "seq":  3,
+                         "loc":  {
+                                     "line":  8,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java#L8"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  2,
+                         "role":  "OTHER"
+                     }
+                 ],
+        "cardId":  "sha256:1c80e5b4344fd041667349adf788cbf7f31188b8b0afd4b9c4131ee6031aad4f",
+        "codeVersion":  {
+                            "classHash":  "sha256:7b653679fbad1417e84c45350bbc6ebdb9cb7b50df03fedfb637caad76e7298d",
+                            "commit":  "69030a517c74bd4871f434d5256b16ffbc9c6b8c",
+                            "repo":  "https://github.com/xiongxi111-gif/ghost-map.git",
+                            "dirty":  false
+                        },
+        "gaps":  [
+                     {
+                         "loc":  {
+                                     "line":  14,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/HauntingRegistry.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/HauntingRegistry.java#L14"
+                                 },
+                         "phantomsObserved":  [
+
+                                              ],
+                         "dispatch":  "REGISTRY",
+                         "siteId":  "s:m:dev.ghostmap.fixtures.hauntedhouse.HauntingRegistry#dispatch(Ljava/lang/String;Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;@5",
+                         "fromNodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.HauntingRegistry#dispatch(Ljava/lang/String;Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                     }
+                 ],
+        "snapshotId":  "sha256:f6439755e717520f70a97ca126aa613557858bcab49a8e26377add6721f61628",
+        "schema":  "ghostmap.card/v1",
+        "entry":  {
+                      "trigger":  "dev.ghostmap.fixtures.hauntedhouse.HauntingRegistry#dispatch",
+                      "kind":  "MAIN",
+                      "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.HauntingRegistry#dispatch(Ljava/lang/String;Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                  },
+        "summary":  {
+                        "touches":  [
+
+                                    ],
+                        "hopCount":  4,
+                        "minConfidence":  0.74125
+                    }
+    },
+    {
+        "hops":  [
+                     {
+                         "seq":  0,
+                         "depth":  0,
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.ReflectiveInvoker#invoke(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "loc":  {
+                                     "line":  15,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/ReflectiveInvoker.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/ReflectiveInvoker.java#L15"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "confidence":  1.0,
+                         "role":  "ENTRY"
+                     }
+                 ],
+        "cardId":  "sha256:f1c128b08bf3f0a6eab6e5dc4fbb74d49f6b29cd16fd0ce105749fcb587091d6",
+        "codeVersion":  {
+                            "classHash":  "sha256:7b653679fbad1417e84c45350bbc6ebdb9cb7b50df03fedfb637caad76e7298d",
+                            "commit":  "69030a517c74bd4871f434d5256b16ffbc9c6b8c",
+                            "repo":  "https://github.com/xiongxi111-gif/ghost-map.git",
+                            "dirty":  false
+                        },
+        "gaps":  [
+                     {
+                         "loc":  {
+                                     "line":  17,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/ReflectiveInvoker.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/ReflectiveInvoker.java#L17"
+                                 },
+                         "phantomsObserved":  [
+                                                  "m:dev.ghostmap.fixtures.hauntedhouse.WhisperingAnnouncer#announce(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                                              ],
+                         "dispatch":  "REFLECTION",
+                         "siteId":  "s:m:dev.ghostmap.fixtures.hauntedhouse.ReflectiveInvoker#invoke(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;@30",
+                         "fromNodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.ReflectiveInvoker#invoke(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                     }
+                 ],
+        "snapshotId":  "sha256:f6439755e717520f70a97ca126aa613557858bcab49a8e26377add6721f61628",
+        "schema":  "ghostmap.card/v1",
+        "entry":  {
+                      "trigger":  "dev.ghostmap.fixtures.hauntedhouse.ReflectiveInvoker#invoke",
+                      "kind":  "MAIN",
+                      "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.ReflectiveInvoker#invoke(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                  },
+        "summary":  {
+                        "touches":  [
+
+                                    ],
+                        "hopCount":  1,
+                        "minConfidence":  1.0
+                    }
+    },
+    {
+        "hops":  [
+                     {
+                         "seq":  0,
+                         "depth":  0,
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.EchoChamber#echo(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "loc":  {
+                                     "line":  15,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/EchoChamber.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/EchoChamber.java#L15"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "confidence":  1.0,
+                         "role":  "ENTRY"
+                     },
+                     {
+                         "confidence":  0.9994825,
+                         "viaEdge":  "sha256:0a1c114b06d28e0aa13d30816fd69bc16c752450aa93a8e82e639d08b20a5dfa",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.RattlingAnnouncer#announce(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;",
+                         "seq":  1,
+                         "loc":  {
+                                     "line":  7,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/RattlingAnnouncer.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/RattlingAnnouncer.java#L7"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "WIRING",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  1,
+                         "role":  "OTHER"
+                     },
+                     {
+                         "confidence":  0.999325,
+                         "viaEdge":  "sha256:522033916a15b6d7e8813b822fe20728cef625e3ede11be7e401a1ddf7392974",
+                         "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.Spirit#getName()Ljava/lang/String;",
+                         "seq":  2,
+                         "loc":  {
+                                     "line":  8,
+                                     "file":  "fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java",
+                                     "url":  "https://github.com/xiongxi111-gif/ghost-map/blob/69030a517c74bd4871f434d5256b16ffbc9c6b8c/fixtures/haunted-house/src/main/java/dev/ghostmap/fixtures/hauntedhouse/Spirit.java#L8"
+                                 },
+                         "provenance":  [
+                                            "AST",
+                                            "BYTECODE",
+                                            "RUNTIME"
+                                        ],
+                         "depth":  2,
+                         "role":  "OTHER"
+                     }
+                 ],
+        "cardId":  "sha256:a82cbfd5306dabefbd94cad094a6537c617e0c4d6755a2f899bfe9147387cd60",
+        "codeVersion":  {
+                            "classHash":  "sha256:7b653679fbad1417e84c45350bbc6ebdb9cb7b50df03fedfb637caad76e7298d",
+                            "commit":  "69030a517c74bd4871f434d5256b16ffbc9c6b8c",
+                            "repo":  "https://github.com/xiongxi111-gif/ghost-map.git",
+                            "dirty":  false
+                        },
+        "gaps":  [
+
+                 ],
+        "snapshotId":  "sha256:f6439755e717520f70a97ca126aa613557858bcab49a8e26377add6721f61628",
+        "schema":  "ghostmap.card/v1",
+        "entry":  {
+                      "trigger":  "dev.ghostmap.fixtures.hauntedhouse.EchoChamber#echo",
+                      "kind":  "MAIN",
+                      "nodeId":  "m:dev.ghostmap.fixtures.hauntedhouse.EchoChamber#echo(Ldev/ghostmap/fixtures/hauntedhouse/Spirit;)Ljava/lang/String;"
+                  },
+        "summary":  {
+                        "touches":  [
+
+                                    ],
+                        "hopCount":  3,
+                        "minConfidence":  0.999325
+                    }
+    }
+]

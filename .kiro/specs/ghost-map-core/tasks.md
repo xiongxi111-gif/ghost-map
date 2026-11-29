@@ -65,7 +65,7 @@ Dates below are Beijing dates. Each task lists the requirements it satisfies.
   - _Requirements: 8.1–8.4_
 
 ## M5 — Web UI + deploy (Dec 1–2)
-- [ ] 18. Vite/React/Cytoscape séance room: entry list, graph, card/evidence panel, AST-only toggle, GitHub line links
+- [x] 18. Vite/React/Cytoscape séance room: entry list, graph, card/evidence panel, AST-only toggle, GitHub line links
   - fast-check properties for snapshot → view-model transforms
   - _Requirements: 9.1–9.4_
 - [ ] 19. Publish snapshots + cards for the demo targets; deploy to GitHub Pages (working app URL)

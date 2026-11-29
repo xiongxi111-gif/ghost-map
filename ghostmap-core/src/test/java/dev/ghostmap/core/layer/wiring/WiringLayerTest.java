@@ -1,5 +1,6 @@
 package dev.ghostmap.core.layer.wiring;
 
+import dev.ghostmap.core.layer.DiagnosticCode;
 import dev.ghostmap.core.layer.FactNode;
 import dev.ghostmap.core.layer.LayerFacts;
 import dev.ghostmap.core.layer.LayerInput;
@@ -8,10 +9,15 @@ import dev.ghostmap.model.JsonValue.BooleanValue;
 import dev.ghostmap.model.JsonValue.StringValue;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -90,6 +96,134 @@ class WiringLayerTest {
                 .anyMatch(edge -> edge.from().value().equals("b:main.xml#baseEcho")));
         assertTrue(facts.edges().stream().allMatch(edge -> edge instanceof WiringBindFact bind
                 ? bind.evidence().line() > 0 : ((WiringInjectionFact) edge).evidence().line() > 0));
+    }
+
+    @Test
+    void filtersSpringXmlProfilesWithoutDroppingProfiledBeansAsDuplicates() throws Exception {
+        Path resources = Files.createDirectory(temporaryDirectory.resolve("profiles"));
+        Files.writeString(resources.resolve("business-config.xml"), """
+                <beans>
+                  <bean id="clinicService" class="sample.ClinicServiceImpl">
+                    <property name="ownerRepository" ref="ownerRepository"/>
+                  </bean>
+                  <beans profile="jdbc">
+                    <bean id="ownerRepository" class="sample.JdbcOwnerRepository"/>
+                    <beans profile="hsql">
+                      <bean id="dataSource" class="sample.HsqlDataSource"/>
+                    </beans>
+                  </beans>
+                  <beans profile="jpa">
+                    <bean id="ownerRepository" class="sample.JpaOwnerRepository"/>
+                  </beans>
+                  <beans profile="!prod">
+                    <bean id="devHelper" class="sample.DevHelper"/>
+                  </beans>
+                </beans>
+                """);
+
+        LayerFacts defaultFacts = new WiringLayer().analyse(LayerInput.forResourceRoots(resources));
+        assertFalse(defaultFacts.diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.XML_DUPLICATE_BEAN));
+        assertTrue(defaultFacts.diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.XML_PROFILE_SKIPPED));
+        assertTrue(defaultFacts.nodes().stream()
+                .anyMatch(node -> node.id().value().equals("b:business-config.xml#clinicService")));
+        assertTrue(defaultFacts.nodes().stream()
+                .anyMatch(node -> node.id().value().equals("b:business-config.xml#devHelper")));
+        assertFalse(defaultFacts.nodes().stream()
+                .anyMatch(node -> node.id().value().equals("b:business-config.xml#ownerRepository")));
+
+        LayerFacts jdbcFacts = new WiringLayer().analyse(new LayerInput(Optional.empty(), List.of(),
+                List.of(resources), List.of(), Set.of("jdbc")));
+        assertFalse(jdbcFacts.diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.XML_DUPLICATE_BEAN));
+        assertTrue(jdbcFacts.diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.SPRING_PROFILE_ACTIVE));
+        assertEquals("sample.JdbcOwnerRepository",
+                string(bean(jdbcFacts, "b:business-config.xml#ownerRepository"), "class"));
+        assertFalse(jdbcFacts.nodes().stream()
+                .anyMatch(node -> node.id().value().equals("b:business-config.xml#dataSource")));
+        assertTrue(jdbcFacts.edges().stream().filter(WiringInjectionFact.class::isInstance)
+                .map(WiringInjectionFact.class::cast)
+                .anyMatch(edge -> edge.from().value().equals("b:business-config.xml#clinicService")
+                        && edge.target().value().equals("b:business-config.xml#ownerRepository")));
+
+        LayerFacts jpaFacts = new WiringLayer().analyse(new LayerInput(Optional.empty(), List.of(),
+                List.of(resources), List.of(), Set.of("jpa", "prod")));
+        assertEquals("sample.JpaOwnerRepository",
+                string(bean(jpaFacts, "b:business-config.xml#ownerRepository"), "class"));
+        assertFalse(jpaFacts.nodes().stream()
+                .anyMatch(node -> node.id().value().equals("b:business-config.xml#devHelper")));
+    }
+
+    @Test
+    void recognizesSpringDataRepositoryInterfacesAsProxyGeneratedBeans() throws Exception {
+        Path classes = Files.createDirectory(temporaryDirectory.resolve("classes"));
+        writeClass(classes, "sample/BaseRepo", classBytes(
+                Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT,
+                "sample/BaseRepo", "java/lang/Object",
+                new String[]{"org/springframework/data/repository/Repository"},
+                List.of("Lorg/springframework/data/repository/NoRepositoryBean;"), null));
+        writeClass(classes, "sample/OwnerRepository", classBytes(
+                Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT,
+                "sample/OwnerRepository", "java/lang/Object",
+                new String[]{"org/springframework/data/jpa/repository/JpaRepository"},
+                List.of(), null));
+        writeClass(classes, "sample/PetRepository", classBytes(
+                Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT,
+                "sample/PetRepository", "java/lang/Object",
+                new String[]{"sample/BaseRepo"},
+                List.of(), null));
+        writeClass(classes, "sample/OwnerController", classBytes(
+                Opcodes.ACC_PUBLIC,
+                "sample/OwnerController", "java/lang/Object",
+                new String[0],
+                List.of("Lorg/springframework/stereotype/Controller;"),
+                "(Lsample/OwnerRepository;Lsample/PetRepository;)V"));
+
+        LayerFacts facts = new WiringLayer().analyse(LayerInput.forClassRoots(classes));
+
+        assertTrue(facts.diagnostics().isEmpty(), () -> "unexpected diagnostics: " + facts.diagnostics());
+        FactNode ownerRepo = bean(facts, "b:annotations#ownerRepository");
+        FactNode petRepo = bean(facts, "b:annotations#petRepository");
+        assertTrue(bool(ownerRepo, "proxyGenerated"));
+        assertTrue(bool(petRepo, "proxyGenerated"));
+        assertFalse(facts.nodes().stream().anyMatch(node -> node.id().value().equals("b:annotations#baseRepo")));
+        assertTrue(facts.edges().stream().filter(WiringInjectionFact.class::isInstance)
+                .map(WiringInjectionFact.class::cast)
+                .anyMatch(edge -> edge.from().value().equals("b:annotations#ownerController")
+                        && edge.target().value().equals("b:annotations#ownerRepository")));
+        assertTrue(facts.edges().stream().filter(WiringInjectionFact.class::isInstance)
+                .map(WiringInjectionFact.class::cast)
+                .anyMatch(edge -> edge.from().value().equals("b:annotations#ownerController")
+                        && edge.target().value().equals("b:annotations#petRepository")));
+        assertFalse(facts.edges().stream().anyMatch(UnresolvedWiringFact.class::isInstance));
+    }
+
+    private static void writeClass(Path root, String internalName, byte[] bytes) throws Exception {
+        Path file = root.resolve(internalName + ".class");
+        Files.createDirectories(file.getParent());
+        Files.write(file, bytes);
+    }
+
+    private static byte[] classBytes(int access, String internalName, String superName, String[] interfaces,
+                                     List<String> annotations, String constructorDescriptor) {
+        ClassWriter writer = new ClassWriter(0);
+        writer.visit(Opcodes.V17, access, internalName, null, superName, interfaces);
+        for (String annotation : annotations) {
+            writer.visitAnnotation(annotation, true).visitEnd();
+        }
+        if (constructorDescriptor != null) {
+            MethodVisitor ctor = writer.visitMethod(Opcodes.ACC_PUBLIC, "<init>", constructorDescriptor, null, null);
+            ctor.visitCode();
+            ctor.visitVarInsn(Opcodes.ALOAD, 0);
+            ctor.visitMethodInsn(Opcodes.INVOKESPECIAL, superName, "<init>", "()V", false);
+            ctor.visitInsn(Opcodes.RETURN);
+            ctor.visitMaxs(1, 3);
+            ctor.visitEnd();
+        }
+        writer.visitEnd();
+        return writer.toByteArray();
     }
 
     private static FactNode bean(LayerFacts facts, String id) {

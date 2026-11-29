@@ -24,12 +24,17 @@ final class TargetMetadata {
     }
 
     static CodeVersion resolve(Path sourceRoot, List<Path> classRoots, Instant analysedAt) throws IOException {
+        return resolve(sourceRoot, classRoots, List.of(), analysedAt);
+    }
+
+    static CodeVersion resolve(Path sourceRoot, List<Path> classRoots, List<Path> resourceRoots,
+                               Instant analysedAt) throws IOException {
         String classHash = classHash(classRoots);
-        Optional<Path> gitRoot = git(sourceRoot, "rev-parse", "--show-toplevel").map(Path::of);
+        Optional<Path> gitRoot = gitRoot(sourceRoot);
         if (gitRoot.isEmpty()) {
             return new CodeVersion(sourceRoot.toUri().toString(), "UNVERSIONED", true, classHash, analysedAt);
         }
-        Path root = gitRoot.orElseThrow().toAbsolutePath().normalize();
+        Path root = gitRoot.orElseThrow();
         String commit = git(root, "rev-parse", "HEAD").orElse("UNKNOWN");
         String repo = git(root, "config", "--get", "remote.origin.url").orElse(root.toUri().toString());
         List<String> statusArguments = new ArrayList<>();
@@ -39,9 +44,16 @@ final class TargetMetadata {
         statusArguments.add("--");
         addPathspec(statusArguments, root, sourceRoot);
         classRoots.forEach(path -> addPathspec(statusArguments, root, path));
+        resourceRoots.forEach(path -> addPathspec(statusArguments, root, path));
         boolean dirty = git(root, statusArguments.toArray(String[]::new)).filter(output -> !output.isBlank())
                 .isPresent();
         return new CodeVersion(repo, commit, dirty, classHash, analysedAt);
+    }
+
+    static Optional<Path> gitRoot(Path sourceRoot) {
+        return git(sourceRoot, "rev-parse", "--show-toplevel")
+                .map(Path::of)
+                .map(path -> path.toAbsolutePath().normalize());
     }
 
     static String classHash(List<Path> classRoots) throws IOException {

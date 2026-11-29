@@ -33,6 +33,7 @@ public final class JoinContext {
     private List<FactNode> unresolvedNodes = List.of();
     private List<JoinedEdge> edges = List.of();
     private List<dev.ghostmap.model.Edge> dynamicEdges = List.of();
+    private List<dev.ghostmap.model.Edge> structuralEdges = List.of();
 
     public JoinContext(List<LayerFacts> facts) {
         if (facts == null) {
@@ -142,6 +143,24 @@ public final class JoinContext {
         dynamicEdges = List.copyOf(updatedEdges);
     }
 
+    public List<dev.ghostmap.model.Edge> structuralEdges() {
+        return structuralEdges;
+    }
+
+    public void setStructuralEdges(List<dev.ghostmap.model.Edge> updatedEdges) {
+        structuralEdges = List.copyOf(updatedEdges);
+    }
+
+    public void addStructuralEdges(List<dev.ghostmap.model.Edge> additionalEdges) {
+        if (additionalEdges.isEmpty()) {
+            return;
+        }
+        List<dev.ghostmap.model.Edge> combined = new ArrayList<>(structuralEdges.size() + additionalEdges.size());
+        combined.addAll(structuralEdges);
+        combined.addAll(additionalEdges);
+        structuralEdges = List.copyOf(combined);
+    }
+
     public void addDiagnostic(Diagnostic diagnostic) {
         diagnostics.add(diagnostic);
     }
@@ -156,6 +175,8 @@ public final class JoinContext {
                 .toList();
         List<dev.ghostmap.model.Edge> sortedDynamicEdges = dynamicEdges.stream()
                 .sorted(Comparator.comparing(edge -> edge.id().value())).toList();
+        List<dev.ghostmap.model.Edge> sortedStructuralEdges = structuralEdges.stream()
+                .sorted(Comparator.comparing(edge -> edge.id().value())).toList();
         List<Diagnostic> sortedDiagnostics = diagnostics.stream().sorted(Comparator
                 .comparing((Diagnostic diagnostic) -> diagnostic.code().name())
                 .thenComparing(Diagnostic::file)
@@ -163,7 +184,7 @@ public final class JoinContext {
                 .thenComparing(Diagnostic::message))
                 .toList();
         return new JoinedGraph(sortedNodes, sortedUnresolved, sortedEdges, sortedDynamicEdges,
-                sortedDiagnostics);
+                sortedStructuralEdges, sortedDiagnostics);
     }
 
     private static String canonicalAttributes(FactNode node) {

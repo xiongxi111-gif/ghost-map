@@ -19,17 +19,25 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Consumer;
 
 final class XmlBeanDocumentParser {
     private final Consumer<Diagnostic> diagnostics;
+    private final Set<String> activeProfiles;
 
     XmlBeanDocumentParser(Consumer<Diagnostic> diagnostics) {
+        this(diagnostics, Set.of());
+    }
+
+    XmlBeanDocumentParser(Consumer<Diagnostic> diagnostics, Set<String> activeProfiles) {
         this.diagnostics = diagnostics;
+        this.activeProfiles = Set.copyOf(activeProfiles);
     }
 
     Optional<ParsedDocument> parse(Path path, String context) {
@@ -50,8 +58,10 @@ final class XmlBeanDocumentParser {
         List<BeanBuilder> beanBuilders = new ArrayList<>();
         List<AliasDeclaration> aliases = new ArrayList<>();
         List<ImportDeclaration> imports = new ArrayList<>();
+        Set<String> skippedProfiles = new LinkedHashSet<>();
         Deque<BeanBuilder> beanStack = new ArrayDeque<>();
         Deque<PointFrame> pointStack = new ArrayDeque<>();
+        Deque<Boolean> beansActiveStack = new ArrayDeque<>();
         XMLStreamReader reader = null;
         try {
             XMLInputFactory factory = secureFactory();
@@ -64,6 +74,19 @@ final class XmlBeanDocumentParser {
                 if (event == XMLStreamConstants.START_ELEMENT) {
                     String element = reader.getLocalName();
                     int line = line(reader);
+                    if ("beans".equals(element)) {
+                        boolean parentActive = beansActiveStack.isEmpty() || beansActiveStack.peek();
+                        String profileExpression = attribute(reader, "profile");
+                        boolean active = parentActive && matchesProfile(profileExpression, activeProfiles);
+                        if (!active && parentActive && !profileExpression.isBlank()) {
+                            skippedProfiles.addAll(profileTokens(profileExpression));
+                        }
+                        beansActiveStack.push(active);
+                        continue;
+                    }
+                    if (!beansActiveStack.isEmpty() && !beansActiveStack.peek()) {
+                        continue;
+                    }
                     switch (element) {
                         case "bean" -> startBean(reader, context, line, beanStack, pointStack, beanBuilders);
                         case "property" -> startProperty(reader, context, line, beanStack, pointStack);
@@ -87,6 +110,13 @@ final class XmlBeanDocumentParser {
                     }
                 } else if (event == XMLStreamConstants.END_ELEMENT) {
                     String element = reader.getLocalName();
+                    if ("beans".equals(element) && !beansActiveStack.isEmpty()) {
+                        beansActiveStack.pop();
+                        continue;
+                    }
+                    if (!beansActiveStack.isEmpty() && !beansActiveStack.peek()) {
+                        continue;
+                    }
                     if ("bean".equals(element) && !beanStack.isEmpty()) {
                         beanStack.pop();
                     } else if (("property".equals(element) || "constructor-arg".equals(element))
@@ -96,7 +126,7 @@ final class XmlBeanDocumentParser {
                 }
             }
             List<RawBean> beans = beanBuilders.stream().map(BeanBuilder::snapshot).toList();
-            return Optional.of(new ParsedDocument(path, context, beans, aliases, imports));
+            return Optional.of(new ParsedDocument(path, context, beans, aliases, imports, skippedProfiles));
         } catch (SecurityXmlException exception) {
             diagnostics.accept(diagnostic(DiagnosticCode.XML_SECURITY_VIOLATION, context,
                     reader == null ? 1 : line(reader), exception.getMessage()));
@@ -268,6 +298,38 @@ final class XmlBeanDocumentParser {
         return List.of(names.split("[,;\\s]+"));
     }
 
+    private static boolean matchesProfile(String expression, Set<String> activeProfiles) {
+        if (expression == null || expression.isBlank()) {
+            return true;
+        }
+        Set<String> effective = activeProfiles.isEmpty() ? Set.of("default") : activeProfiles;
+        for (String token : profileTokens(expression)) {
+            if (token.startsWith("!")) {
+                String negated = token.substring(1).strip();
+                if (!negated.isEmpty() && !effective.contains(negated)) {
+                    return true;
+                }
+            } else if (effective.contains(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<String> profileTokens(String expression) {
+        if (expression == null || expression.isBlank()) {
+            return List.of();
+        }
+        List<String> tokens = new ArrayList<>();
+        for (String part : expression.split("[,;\\s]+")) {
+            String trimmed = part.strip();
+            if (!trimmed.isEmpty()) {
+                tokens.add(trimmed);
+            }
+        }
+        return List.copyOf(tokens);
+    }
+
     private static int line(XMLStreamReader reader) {
         return Math.max(1, reader.getLocation().getLineNumber());
     }
@@ -281,11 +343,13 @@ final class XmlBeanDocumentParser {
     }
 
     record ParsedDocument(Path path, String context, List<RawBean> beans,
-                          List<AliasDeclaration> aliases, List<ImportDeclaration> imports) {
+                          List<AliasDeclaration> aliases, List<ImportDeclaration> imports,
+                          Set<String> skippedProfiles) {
         ParsedDocument {
             beans = List.copyOf(beans);
             aliases = List.copyOf(aliases);
             imports = List.copyOf(imports);
+            skippedProfiles = Set.copyOf(skippedProfiles);
         }
     }
 

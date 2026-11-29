@@ -68,6 +68,17 @@ final class AnnotationWiringScanner {
     private static final Set<String> QUALIFIER = Set.of(
             "Lorg/springframework/beans/factory/annotation/Qualifier;",
             "Ljavax/inject/Named;", "Ljakarta/inject/Named;");
+    private static final String NO_REPOSITORY_BEAN = "Lorg/springframework/data/repository/NoRepositoryBean;";
+    private static final String REPOSITORY_DEFINITION = "Lorg/springframework/data/repository/RepositoryDefinition;";
+    private static final Set<String> SPRING_DATA_REPOSITORY_INTERFACES = Set.of(
+            "org.springframework.data.repository.Repository",
+            "org.springframework.data.repository.CrudRepository",
+            "org.springframework.data.repository.ListCrudRepository",
+            "org.springframework.data.repository.PagingAndSortingRepository",
+            "org.springframework.data.repository.ListPagingAndSortingRepository",
+            "org.springframework.data.jpa.repository.JpaRepository",
+            "org.springframework.data.repository.reactive.ReactiveCrudRepository",
+            "org.springframework.data.repository.reactive.ReactiveSortingRepository");
 
     private final List<Diagnostic> diagnostics;
 
@@ -79,6 +90,15 @@ final class AnnotationWiringScanner {
         List<ClassInfo> classes = readClasses(classRoots);
         Map<String, ClassInfo> byDescriptor = new HashMap<>();
         classes.forEach(info -> byDescriptor.put('L' + info.internalName() + ';', info));
+        Map<String, Set<String>> hierarchy = new LinkedHashMap<>();
+        classes.forEach(info -> {
+            Set<String> parents = new LinkedHashSet<>();
+            if (info.superName() != null) {
+                parents.add(info.superName().replace('/', '.'));
+            }
+            info.interfaces().stream().map(name -> name.replace('/', '.')).forEach(parents::add);
+            hierarchy.put(info.binaryName(), Set.copyOf(parents));
+        });
         Set<String> scanPackages = componentScanPackages(classes);
         boolean scansDeclared = classes.stream().flatMap(info -> info.annotations().stream())
                 .anyMatch(annotation -> COMPONENT_SCAN.equals(annotation.descriptor()));
@@ -98,7 +118,11 @@ final class AnnotationWiringScanner {
             if (stereotype.isPresent() && inScan && concrete(info.access())) {
                 String name = explicitName(stereotype.orElseThrow()).orElseGet(() ->
                         Introspector.decapitalize(simpleName(info.binaryName())));
-                beans.add(classBean(info, name));
+                beans.add(classBean(info, name, false));
+            } else if (inScan && isSpringDataRepository(info, hierarchy)) {
+                String name = stereotype.flatMap(AnnotationWiringScanner::explicitName)
+                        .orElseGet(() -> Introspector.decapitalize(simpleName(info.binaryName())));
+                beans.add(classBean(info, name, true));
             }
             if (configuration) {
                 for (MethodInfo method : info.methods()) {
@@ -108,15 +132,6 @@ final class AnnotationWiringScanner {
             }
         }
 
-        Map<String, Set<String>> hierarchy = new LinkedHashMap<>();
-        classes.forEach(info -> {
-            Set<String> parents = new LinkedHashSet<>();
-            if (info.superName() != null) {
-                parents.add(info.superName().replace('/', '.'));
-            }
-            info.interfaces().stream().map(name -> name.replace('/', '.')).forEach(parents::add);
-            hierarchy.put(info.binaryName(), Set.copyOf(parents));
-        });
         List<FactNode> nodes = beans.stream().map(AnnotationBean::node)
                 .sorted(Comparator.comparing(node -> node.id().value())).toList();
         List<WiringBindFact> binds = beans.stream().map(AnnotationBean::bind).toList();
@@ -133,19 +148,46 @@ final class AnnotationWiringScanner {
         return new ScanResult(nodes, binds, registrations, sites, hierarchy, imports);
     }
 
-    private AnnotationBean classBean(ClassInfo info, String name) {
+    private AnnotationBean classBean(ClassInfo info, String name, boolean proxyGenerated) {
         BeanId beanId = new BeanId("annotations", name);
         TypeId type = new TypeId(info.binaryName());
         Set<String> qualifiers = qualifiers(info.annotations());
         Set<String> names = Set.of(name);
         Map<String, JsonValue> attrs = beanAttributes(type, name, names, qualifiers,
-                hasAnnotation(info.annotations(), PRIMARY), info.classFile(), info.sourceFile(), Optional.empty());
+                hasAnnotation(info.annotations(), PRIMARY), info.classFile(), info.sourceFile(), Optional.empty(),
+                proxyGenerated);
         FactNode node = new FactNode(canonical(beanId), NodeKind.BEAN, name, Optional.empty(), attrs, Optional.empty());
         Evidence.Wiring evidence = new Evidence.Wiring(info.classFile(), 1, beanId);
         WiringBindFact bind = new WiringBindFact(canonical(beanId), canonical(type), evidence, List.of());
         WiringBeanRegistration registration = new WiringBeanRegistration(beanId, type, names, qualifiers,
                 hasAnnotation(info.annotations(), PRIMARY));
-        return new AnnotationBean(node, bind, registration, info, null);
+        return new AnnotationBean(node, bind, registration, proxyGenerated ? null : info, null);
+    }
+
+    private static boolean isSpringDataRepository(ClassInfo info, Map<String, Set<String>> hierarchy) {
+        if ((info.access() & Opcodes.ACC_INTERFACE) == 0 || (info.access() & Opcodes.ACC_ANNOTATION) != 0) {
+            return false;
+        }
+        if (hasAnnotation(info.annotations(), NO_REPOSITORY_BEAN)) {
+            return false;
+        }
+        if (hasAnnotation(info.annotations(), REPOSITORY_DEFINITION)) {
+            return true;
+        }
+        Set<String> visited = new HashSet<>();
+        List<String> pending = new ArrayList<>();
+        pending.addAll(hierarchy.getOrDefault(info.binaryName(), Set.of()));
+        while (!pending.isEmpty()) {
+            String current = pending.remove(pending.size() - 1);
+            if (!visited.add(current)) {
+                continue;
+            }
+            if (SPRING_DATA_REPOSITORY_INTERFACES.contains(current)) {
+                return true;
+            }
+            pending.addAll(hierarchy.getOrDefault(current, Set.of()));
+        }
+        return false;
     }
 
     private Optional<AnnotationBean> beanMethod(ClassInfo configuration, MethodInfo method,
@@ -165,7 +207,7 @@ final class AnnotationWiringScanner {
         TypeId type = new TypeId(returnType.getClassName());
         boolean primary = hasAnnotation(method.annotations(), PRIMARY);
         Map<String, JsonValue> attrs = beanAttributes(type, name, names, qualifiers, primary,
-                configuration.classFile(), configuration.sourceFile(), Optional.of(method.name()));
+                configuration.classFile(), configuration.sourceFile(), Optional.of(method.name()), false);
         FactNode node = new FactNode(canonical(beanId), NodeKind.BEAN, name, Optional.empty(), attrs,
                 Optional.empty());
         Evidence.Wiring evidence = new Evidence.Wiring(configuration.classFile(), method.line(), beanId);
@@ -437,15 +479,19 @@ final class AnnotationWiringScanner {
     private static Map<String, JsonValue> beanAttributes(TypeId type, String beanName,
                                                          Set<String> names, Set<String> qualifiers,
                                                          boolean primary, String classFile,
-                                                         String sourceFile, Optional<String> factoryMethod) {
+                                                         String sourceFile, Optional<String> factoryMethod,
+                                                         boolean proxyGenerated) {
         Map<String, JsonValue> attrs = new LinkedHashMap<>();
         attrs.put("aliases", strings(names.stream().filter(name -> !name.isBlank() && !name.equals(beanName))
                 .collect(java.util.stream.Collectors.toSet())));
         attrs.put("annotations", new ArrayValue(List.of()));
         attrs.put("class", new StringValue(type.binaryName()));
         attrs.put("classFile", new StringValue(classFile));
-        attrs.put("generated", new BooleanValue(false));
+        attrs.put("generated", new BooleanValue(proxyGenerated));
         attrs.put("primary", new BooleanValue(primary));
+        if (proxyGenerated) {
+            attrs.put("proxyGenerated", new BooleanValue(true));
+        }
         attrs.put("qualifiers", strings(qualifiers));
         attrs.put("scope", new StringValue("singleton"));
         if (sourceFile != null) {

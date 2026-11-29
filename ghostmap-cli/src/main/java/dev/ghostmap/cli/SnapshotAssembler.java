@@ -2,12 +2,16 @@ package dev.ghostmap.cli;
 
 import dev.ghostmap.core.join.JoinPolicy;
 import dev.ghostmap.core.join.JoinedGraph;
+import dev.ghostmap.core.layer.Diagnostic;
+import dev.ghostmap.core.layer.DiagnosticCode;
 import dev.ghostmap.model.BlindSpotReport;
 import dev.ghostmap.model.CanonicalId;
 import dev.ghostmap.model.CanonicalId.MethodId;
+import dev.ghostmap.model.CanonicalId.SiteId;
 import dev.ghostmap.model.CanonicalId.TypeId;
 import dev.ghostmap.model.CodeVersion;
 import dev.ghostmap.model.Edge;
+import dev.ghostmap.model.Evidence;
 import dev.ghostmap.model.ExercisedCoverage;
 import dev.ghostmap.model.JsonValue;
 import dev.ghostmap.model.JsonValue.ArrayValue;
@@ -18,12 +22,15 @@ import dev.ghostmap.model.Node;
 import dev.ghostmap.model.NodeKind;
 import dev.ghostmap.model.Snapshot;
 import dev.ghostmap.model.SnapshotJson;
+import dev.ghostmap.model.SourceLocation;
 import dev.ghostmap.model.RuntimeRun;
 import dev.ghostmap.model.StaticRecall;
 import dev.ghostmap.model.ToolInfo;
 import dev.ghostmap.model.UnresolvedSiteKind;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -47,11 +54,19 @@ final class SnapshotAssembler {
 
     Snapshot assemble(JoinedGraph graph, CodeVersion codeVersion, Set<LayerId> layersRun,
                       List<RuntimeRun> runtimeRuns) {
-        List<Edge> edges = distinctEdges(graph.modelEdges());
-        List<Node> nodes = closeNodeSet(graph.nodes(), edges);
+        return assemble(graph, codeVersion, layersRun, runtimeRuns, Set.of(), Optional.empty(), Optional.empty(),
+                List.of());
+    }
+
+    Snapshot assemble(JoinedGraph graph, CodeVersion codeVersion, Set<LayerId> layersRun,
+                      List<RuntimeRun> runtimeRuns, Set<String> springProfiles,
+                      Optional<Path> gitRoot, Optional<Path> sourceRoot, List<Path> resourceRoots) {
+        List<Edge> rawEdges = distinctEdges(graph.modelEdges());
+        List<Edge> edges = normalizeEdges(rawEdges, gitRoot, sourceRoot, resourceRoots);
+        List<Node> nodes = normalizeNodes(closeNodeSet(graph.nodes(), edges), gitRoot, sourceRoot, resourceRoots);
         int materializedCalls = (int) graph.edges().stream().filter(edge -> edge.modelEdge().isPresent()).count();
         int unmaterialized = graph.edges().size() - materializedCalls;
-        BlindSpotReport report = report(nodes, edges, unmaterialized);
+        BlindSpotReport report = report(nodes, edges, unmaterialized, springProfiles, graph.diagnostics());
         Snapshot placeholder = new Snapshot(Snapshot.SCHEMA, ZERO_HASH, codeVersion,
                 new ToolInfo("ghostmap", "0.1.0", JoinPolicy.VERSION), layersRun, runtimeRuns, nodes, edges, report);
         String snapshotId = hash(SnapshotJson.toJson(placeholder));
@@ -99,7 +114,8 @@ final class SnapshotAssembler {
         return type.binaryName().substring(separator + 1);
     }
 
-    private static BlindSpotReport report(List<Node> nodes, List<Edge> edges, int unmaterialized) {
+    private static BlindSpotReport report(List<Node> nodes, List<Edge> edges, int unmaterialized,
+                                          Set<String> springProfiles, List<Diagnostic> diagnostics) {
         Map<String, Long> byProvenance = new LinkedHashMap<>();
         for (Edge edge : edges) {
             String key = edge.provenance().stream().sorted(Comparator.comparingInt(Enum::ordinal))
@@ -121,7 +137,7 @@ final class SnapshotAssembler {
         for (Edge edge : runtimeEdges) {
             if (edge.from() instanceof MethodId method) {
                 exercisedMethods.add(method);
-            } else if (edge.from() instanceof dev.ghostmap.model.CanonicalId.SiteId site) {
+            } else if (edge.from() instanceof SiteId site) {
                 exercisedMethods.add(site.method());
             }
             edge.target().filter(MethodId.class::isInstance).map(MethodId.class::cast)
@@ -147,8 +163,153 @@ final class SnapshotAssembler {
                     + "extrapolated to un-exercised code. ";
         }
         caveat += unmaterialized + " source call fact(s) lacked canonical endpoints and remain outside snapshot edges.";
+        if (!springProfiles.isEmpty()) {
+            caveat += " Active Spring profile(s): " + springProfiles.stream().sorted().toList() + ".";
+        } else {
+            Optional<String> skipped = diagnostics.stream()
+                    .filter(diagnostic -> diagnostic.code() == DiagnosticCode.XML_PROFILE_SKIPPED)
+                    .map(Diagnostic::message)
+                    .findFirst();
+            if (skipped.isPresent()) {
+                caveat += " " + skipped.orElseThrow() + ".";
+            }
+        }
         return new BlindSpotReport(byProvenance, unresolved, phantomEdges,
                 new ExercisedCoverage(exercisedMethods.size(), methodsInScope), recall, caveat);
+    }
+
+    private static List<Node> normalizeNodes(List<Node> nodes, Optional<Path> gitRoot,
+                                             Optional<Path> sourceRoot, List<Path> resourceRoots) {
+        if (gitRoot.isEmpty()) {
+            return nodes;
+        }
+        Path repoRoot = gitRoot.orElseThrow().toAbsolutePath().normalize();
+        return nodes.stream().map(node -> {
+            if (node.location().isEmpty()) {
+                return node;
+            }
+            SourceLocation current = node.location().orElseThrow();
+            String normalized = normalizeNodeFile(node, current.file(), repoRoot, sourceRoot, resourceRoots);
+            if (normalized.equals(current.file())) {
+                return node;
+            }
+            return new Node(node.id(), node.kind(), node.name(), node.owner(), node.attrs(),
+                    Optional.of(new SourceLocation(normalized, current.line(), current.endLine())));
+        }).toList();
+    }
+
+    private static List<Edge> normalizeEdges(List<Edge> edges, Optional<Path> gitRoot,
+                                             Optional<Path> sourceRoot, List<Path> resourceRoots) {
+        if (gitRoot.isEmpty()) {
+            return edges;
+        }
+        Path repoRoot = gitRoot.orElseThrow().toAbsolutePath().normalize();
+        return edges.stream().map(edge -> normalizeEdge(edge, repoRoot, sourceRoot, resourceRoots)).toList();
+    }
+
+    private static Edge normalizeEdge(Edge edge, Path repoRoot, Optional<Path> sourceRoot, List<Path> resourceRoots) {
+        boolean changed = false;
+        List<Evidence> updated = new ArrayList<>(edge.evidence().size());
+        for (Evidence item : edge.evidence()) {
+            Evidence normalized = switch (item) {
+                case Evidence.Ast ast -> {
+                    String file = resolveSourceFile(ast.file(), Optional.empty(), repoRoot, sourceRoot)
+                            .orElse(ast.file());
+                    yield file.equals(ast.file()) ? ast : new Evidence.Ast(file, ast.line(), ast.text());
+                }
+                case Evidence.Wiring wiring -> {
+                    String file = resolveResourceFile(wiring.file(), repoRoot, resourceRoots).orElse(wiring.file());
+                    yield file.equals(wiring.file()) ? wiring
+                            : new Evidence.Wiring(file, wiring.line(), wiring.bean());
+                }
+                case Evidence.Bytecode bytecode -> bytecode;
+                case Evidence.Runtime runtime -> runtime;
+            };
+            if (normalized != item) {
+                changed = true;
+            }
+            updated.add(normalized);
+        }
+        if (!changed) {
+            return edge;
+        }
+        return switch (edge) {
+            case Edge.Resolved resolved -> new Edge.Resolved(resolved.id(), resolved.kind(), resolved.from(),
+                    resolved.to(), resolved.site(), resolved.provenance(), resolved.confidence(), resolved.rules(),
+                    updated, resolved.dispatch(), resolved.candidates(), resolved.status());
+            case Edge.Unresolved unresolved -> new Edge.Unresolved(unresolved.id(), unresolved.from(),
+                    unresolved.unresolvedSite(), unresolved.provenance(), unresolved.confidence(), unresolved.rules(),
+                    updated, unresolved.dispatch(), unresolved.candidates(), unresolved.partialKey());
+        };
+    }
+
+    private static String normalizeNodeFile(Node node, String rawFile, Path repoRoot,
+                                            Optional<Path> sourceRoot, List<Path> resourceRoots) {
+        String file = rawFile.replace('\\', '/');
+        if (node.kind() == NodeKind.BEAN) {
+            return resolveResourceFile(file, repoRoot, resourceRoots).orElse(file);
+        }
+        Optional<String> ownerBinary = ownerBinaryName(node);
+        return resolveSourceFile(file, ownerBinary, repoRoot, sourceRoot)
+                .or(() -> resolveResourceFile(file, repoRoot, resourceRoots))
+                .orElse(file);
+    }
+
+    private static Optional<String> ownerBinaryName(Node node) {
+        if (node.owner().isPresent()) {
+            return Optional.of(node.owner().orElseThrow().binaryName());
+        }
+        if (node.id() instanceof TypeId type) {
+            return Optional.of(type.binaryName());
+        }
+        if (node.id() instanceof MethodId method) {
+            return Optional.of(method.binaryOwner());
+        }
+        if (node.id() instanceof SiteId site) {
+            return Optional.of(site.method().binaryOwner());
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<String> resolveSourceFile(String file, Optional<String> ownerBinary,
+                                                      Path repoRoot, Optional<Path> sourceRoot) {
+        if (sourceRoot.isEmpty()) {
+            return Optional.empty();
+        }
+        Path root = sourceRoot.orElseThrow().toAbsolutePath().normalize();
+        Optional<String> direct = repoRelativeIfExists(root.resolve(file).normalize(), repoRoot);
+        if (direct.isPresent()) {
+            return direct;
+        }
+        if (!file.contains("/") && ownerBinary.isPresent()) {
+            String binary = ownerBinary.orElseThrow();
+            int dot = binary.lastIndexOf('.');
+            String packagePrefix = dot > 0 ? binary.substring(0, dot).replace('.', '/') + '/' : "";
+            return repoRelativeIfExists(root.resolve(packagePrefix + file).normalize(), repoRoot);
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<String> resolveResourceFile(String file, Path repoRoot, List<Path> resourceRoots) {
+        for (Path resourceRoot : resourceRoots) {
+            Optional<String> resolved = repoRelativeIfExists(
+                    resourceRoot.toAbsolutePath().normalize().resolve(file).normalize(), repoRoot);
+            if (resolved.isPresent()) {
+                return resolved;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<String> repoRelativeIfExists(Path candidate, Path repoRoot) {
+        if (!Files.isRegularFile(candidate)) {
+            return Optional.empty();
+        }
+        Path normalized = candidate.toAbsolutePath().normalize();
+        if (!normalized.startsWith(repoRoot)) {
+            return Optional.empty();
+        }
+        return Optional.of(repoRoot.relativize(normalized).toString().replace('\\', '/'));
     }
 
     private static UnresolvedSiteKind unresolvedKind(Edge.Unresolved edge, Map<String, Node> nodesById) {

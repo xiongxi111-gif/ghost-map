@@ -59,10 +59,24 @@ public final class WiringLayer implements Layer {
         List<Path> roots = validatedRoots(input.resourceRoots(), diagnostics);
         List<Path> xmlFiles = discoverXml(roots, diagnostics);
         Map<Path, ParsedDocument> documents = new LinkedHashMap<>();
-        XmlBeanDocumentParser parser = new XmlBeanDocumentParser(diagnostics::add);
+        XmlBeanDocumentParser parser = new XmlBeanDocumentParser(diagnostics::add, input.springProfiles());
         for (Path xml : xmlFiles) {
             parseWithImports(xml, context(xml, roots), roots, parser, documents,
                     new LinkedHashSet<>(), diagnostics, null);
+        }
+        List<String> skippedProfiles = documents.values().stream()
+                .flatMap(document -> document.skippedProfiles().stream())
+                .distinct().sorted().toList();
+        if (!input.springProfiles().isEmpty()) {
+            List<String> active = input.springProfiles().stream().sorted().toList();
+            String message = skippedProfiles.isEmpty()
+                    ? "active Spring profile(s): " + active
+                    : "active Spring profile(s): " + active + "; skipped inactive profile(s): " + skippedProfiles;
+            diagnostics.add(warning(DiagnosticCode.SPRING_PROFILE_ACTIVE, "wiring", 0, message));
+        } else if (!skippedProfiles.isEmpty()) {
+            diagnostics.add(warning(DiagnosticCode.XML_PROFILE_SKIPPED, "wiring", 0,
+                    "skipped profiled <beans> block(s) " + skippedProfiles
+                            + " under default profile; pass --spring-profile to activate"));
         }
 
         List<RawBean> rawBeans = documents.values().stream()
@@ -529,6 +543,10 @@ public final class WiringLayer implements Layer {
 
     private static Diagnostic diagnostic(DiagnosticCode code, String file, int line, String message) {
         return new Diagnostic(code, DiagnosticSeverity.ERROR, file.replace('\\', '/'), line, message);
+    }
+
+    private static Diagnostic warning(DiagnosticCode code, String file, int line, String message) {
+        return new Diagnostic(code, DiagnosticSeverity.WARNING, file.replace('\\', '/'), line, message);
     }
 
     private static String detail(Exception exception) {

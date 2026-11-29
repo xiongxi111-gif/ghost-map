@@ -251,6 +251,39 @@ class CardBuilderTest {
                 gap.fromNodeId().equals(reflectInvoke.value()) && "REFLECTION".equals(gap.dispatch())));
     }
 
+    @Test
+    void doesNotCollapseSpringSamplesApplicationPackages() {
+        EntryId entry = new EntryId("http", "GET /owners/{ownerId}");
+        MethodId controller = new MethodId("org.springframework.samples.petclinic.owner.OwnerController",
+                "showOwner", "(I)V");
+        MethodId framework = new MethodId("org.springframework.web.servlet.ModelAndView", "addObject", "(Ljava/lang/Object;)V");
+        List<Node> nodes = List.of(
+                new Node(entry, NodeKind.ENTRY, "GET /owners/{ownerId}", Optional.empty(), Map.of(
+                        "entryKind", new StringValue("HTTP"), "role", new StringValue("ENTRY"),
+                        "trigger", new StringValue("GET /owners/{ownerId}")), Optional.empty()),
+                new Node(controller, NodeKind.METHOD, "showOwner",
+                        Optional.of(new TypeId("org.springframework.samples.petclinic.owner.OwnerController")),
+                        Map.of("role", new StringValue("CONTROLLER")), Optional.empty()),
+                new Node(framework, NodeKind.METHOD, "addObject",
+                        Optional.of(new TypeId("org.springframework.web.servlet.ModelAndView")),
+                        Map.of(), Optional.empty()));
+        List<Edge> edges = List.of(
+                resolved(EdgeKind.CALLS, entry, controller, Optional.empty(), 0.90,
+                        new Evidence.Bytecode("OwnerController.class", 0, "entry", "OwnerController", "showOwner", "(I)V")),
+                resolved(EdgeKind.CALLS, controller, framework, Optional.empty(), 0.90,
+                        new Evidence.Bytecode("OwnerController.class", 10, "invokevirtual", "ModelAndView", "addObject", "(Ljava/lang/Object;)V")));
+        Snapshot snapshot = new Snapshot(Snapshot.SCHEMA, SNAPSHOT_HASH,
+                new CodeVersion("https://github.com/spring-projects/spring-petclinic", "500158f", false, CLASS_HASH,
+                        Instant.parse("2026-11-29T00:00:00Z")),
+                new ToolInfo("ghostmap", "0.1.0", "jp/v1"), Set.of(LayerId.BYTECODE), List.of(), nodes, edges,
+                new BlindSpotReport(Map.of("BYTECODE", 2L), Map.of(), 0, new ExercisedCoverage(0, 2),
+                        new StaticRecall(OptionalDouble.empty(), OptionalDouble.empty()), "test"));
+
+        TransactionCard card = new CardBuilder().build(snapshot, "GET /owners/{ownerId}");
+        assertEquals(2, card.hops().size());
+        assertEquals(controller.value(), card.hops().get(1).nodeId());
+    }
+
     private static Edge.Resolved resolved(EdgeKind kind, dev.ghostmap.model.CanonicalId from,
                                           dev.ghostmap.model.CanonicalId to, Optional<SiteId> site,
                                           double confidence, Evidence evidence) {

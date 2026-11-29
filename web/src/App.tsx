@@ -9,10 +9,28 @@ import {
   toCytoscapeElements,
 } from "./model/viewModel";
 
+const DEFAULT_TARGETS_URL = "./data/targets.json";
 const DEFAULT_SNAPSHOT_URL = "./data/haunted-house.ghostmap.json";
 const DEFAULT_CARDS_URL = "./data/haunted-house.cards.json";
 
+interface DemoTarget {
+  id: string;
+  label: string;
+  description: string;
+  snapshot: string;
+  cards?: string;
+  repo?: string;
+  commit?: string;
+}
+
+interface TargetsManifest {
+  defaultTarget: string;
+  targets: DemoTarget[];
+}
+
 export function App() {
+  const [targets, setTargets] = useState<DemoTarget[]>([]);
+  const [activeTargetId, setActiveTargetId] = useState<string>("haunted-house");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [cards, setCards] = useState<TransactionCard[]>([]);
   const [sourceLabel, setSourceLabel] = useState<string>("haunted-house (4-layer)");
@@ -45,42 +63,98 @@ export function App() {
     return () => media.removeEventListener("change", listener);
   }, []);
 
+  async function fetchTarget(
+    snapUrl: string,
+    cardsUrl: string | undefined,
+    label: string,
+    targetId: string,
+    isCancelled?: () => boolean,
+  ) {
+    setLoading(true);
+    setError(null);
+    try {
+      const snapResponse = await fetch(snapUrl);
+      if (!snapResponse.ok) {
+        throw new Error(`Failed to fetch snapshot (${snapResponse.status}): ${snapUrl}`);
+      }
+      const loadedSnapshot = (await snapResponse.json()) as Snapshot;
+
+      let loadedCards: TransactionCard[] = [];
+      if (cardsUrl) {
+        const cardsResponse = await fetch(cardsUrl);
+        if (cardsResponse.ok) {
+          const parsed = await cardsResponse.json();
+          if (Array.isArray(parsed)) {
+            loadedCards = parsed as TransactionCard[];
+          }
+        }
+      }
+      if (isCancelled?.()) return;
+      setActiveTargetId(targetId);
+      applyLoadedData(loadedSnapshot, loadedCards, label);
+    } catch (err) {
+      if (!isCancelled?.()) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (!isCancelled?.()) {
+        setLoading(false);
+      }
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
     async function loadInitial() {
-      setLoading(true);
-      setError(null);
+      const params = new URLSearchParams(window.location.search);
+      const customSnap = params.get("snapshot");
+      const customCards = params.get("cards") ?? undefined;
+      const requestedTarget = params.get("target");
+
+      let manifestTargets: DemoTarget[] = [];
+      let defaultId = "haunted-house";
       try {
-        const params = new URLSearchParams(window.location.search);
-        const snapUrl = params.get("snapshot") || DEFAULT_SNAPSHOT_URL;
-        const cardsUrl = params.get("cards") || (params.get("snapshot") ? "" : DEFAULT_CARDS_URL);
-
-        const snapResponse = await fetch(snapUrl);
-        if (!snapResponse.ok) {
-          throw new Error(`Failed to fetch snapshot (${snapResponse.status}): ${snapUrl}`);
-        }
-        const loadedSnapshot = (await snapResponse.json()) as Snapshot;
-
-        let loadedCards: TransactionCard[] = [];
-        if (cardsUrl) {
-          const cardsResponse = await fetch(cardsUrl);
-          if (cardsResponse.ok) {
-            const parsed = await cardsResponse.json();
-            if (Array.isArray(parsed)) {
-              loadedCards = parsed as TransactionCard[];
+        const res = await fetch(DEFAULT_TARGETS_URL);
+        if (res.ok) {
+          const manifest = (await res.json()) as TargetsManifest;
+          if (Array.isArray(manifest.targets) && manifest.targets.length > 0) {
+            manifestTargets = manifest.targets;
+            defaultId = manifest.defaultTarget || manifest.targets[0].id;
+            if (!cancelled) {
+              setTargets(manifestTargets);
             }
           }
         }
-        if (cancelled) return;
-        applyLoadedData(loadedSnapshot, loadedCards, snapUrl.split("/").pop() ?? "snapshot");
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+      } catch {
+        // Fallback to single bundled haunted-house snapshot.
+      }
+
+      if (customSnap) {
+        await fetchTarget(
+          customSnap,
+          customCards,
+          customSnap.split("/").pop() ?? "custom snapshot",
+          "custom",
+          () => cancelled,
+        );
+        return;
+      }
+
+      const chosen =
+        manifestTargets.find((item) => item.id === requestedTarget) ??
+        manifestTargets.find((item) => item.id === defaultId) ??
+        manifestTargets[0];
+
+      if (chosen) {
+        await fetchTarget(chosen.snapshot, chosen.cards, chosen.label, chosen.id, () => cancelled);
+      } else {
+        await fetchTarget(
+          DEFAULT_SNAPSHOT_URL,
+          DEFAULT_CARDS_URL,
+          "haunted-house.ghostmap.json",
+          "haunted-house",
+          () => cancelled,
+        );
       }
     }
     loadInitial();
@@ -88,6 +162,17 @@ export function App() {
       cancelled = true;
     };
   }, []);
+
+  function handleSelectDemoTarget(targetId: string) {
+    const target = targets.find((item) => item.id === targetId);
+    if (!target) return;
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set("target", target.id);
+    nextUrl.searchParams.delete("snapshot");
+    nextUrl.searchParams.delete("cards");
+    window.history.replaceState(null, "", nextUrl.toString());
+    void fetchTarget(target.snapshot, target.cards, target.label, target.id);
+  }
 
   function applyLoadedData(nextSnapshot: Snapshot, nextCards: TransactionCard[], label: string) {
     setSnapshot(nextSnapshot);
@@ -219,6 +304,7 @@ export function App() {
         throw new Error("File is not a valid ghostmap.snapshot/v1 JSON document.");
       }
       setError(null);
+      setActiveTargetId("custom");
       applyLoadedData(parsed, [], file.name);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -255,7 +341,30 @@ export function App() {
             <span className="brand-subtitle">séance room</span>
           </div>
           <div className="snapshot-meta">
-            <span className="pill">{sourceLabel}</span>
+            {targets.length > 0 ? (
+              <>
+                <label className="sr-only" htmlFor="demo-target-select">
+                  Published demo target
+                </label>
+                <select
+                  id="demo-target-select"
+                  className="control-select"
+                  value={activeTargetId}
+                  onChange={(event) => handleSelectDemoTarget(event.target.value)}
+                >
+                  {targets.map((target) => (
+                    <option key={target.id} value={target.id}>
+                      {target.label}
+                    </option>
+                  ))}
+                  {activeTargetId === "custom" && (
+                    <option value="custom">{sourceLabel}</option>
+                  )}
+                </select>
+              </>
+            ) : (
+              <span className="pill">{sourceLabel}</span>
+            )}
             <code className="pill" title={snapshot.codeVersion.commit}>
               {snapshot.codeVersion.commit.slice(0, 7)}
             </code>

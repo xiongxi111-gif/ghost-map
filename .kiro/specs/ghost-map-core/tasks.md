@@ -68,7 +68,7 @@ Dates below are Beijing dates. Each task lists the requirements it satisfies.
 - [x] 18. Vite/React/Cytoscape séance room: entry list, graph, card/evidence panel, AST-only toggle, GitHub line links
   - fast-check properties for snapshot → view-model transforms
   - _Requirements: 9.1–9.4_
-- [ ] 19. Publish snapshots + cards for the demo targets; deploy to GitHub Pages (working app URL)
+- [x] 19. Publish snapshots + cards for the demo targets; deploy to GitHub Pages (working app URL)
 
 ## M6 — Benchmark, demo, write-up (Dec 2–4)
 - [ ] 20. `bench/run.sh`: pinned commits, AST-only vs Ghost Map on ground truth A and B; publish `bench/results.md`

@@ -2,6 +2,11 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import hauntedHouseCardsRaw from "../../public/data/haunted-house.cards.json";
 import hauntedHouseSnapshotRaw from "../../public/data/haunted-house.ghostmap.json";
+import springFrameworkCardsRaw from "../../public/data/spring-framework-petclinic.cards.json";
+import springFrameworkSnapshotRaw from "../../public/data/spring-framework-petclinic.ghostmap.json";
+import springPetclinicCardsRaw from "../../public/data/spring-petclinic.cards.json";
+import springPetclinicSnapshotRaw from "../../public/data/spring-petclinic.ghostmap.json";
+import targetsManifestRaw from "../../public/data/targets.json";
 import { buildGitHubLineUrl } from "./githubLinks";
 import type {
   CodeVersion,
@@ -435,5 +440,40 @@ describe("haunted-house four-layer snapshot and cards golden checks", () => {
       expect(spec.opacity).toBeGreaterThanOrEqual(0.25);
       expect(spec.opacity).toBeLessThanOrEqual(1.0);
     }
+  });
+
+  it("publishes valid four-layer snapshots and multi-hop HTTP cards for all three demo targets", () => {
+    expect(targetsManifestRaw.defaultTarget).toBe("haunted-house");
+    expect(targetsManifestRaw.targets.map((t) => t.id)).toEqual([
+      "haunted-house",
+      "spring-petclinic",
+      "spring-framework-petclinic",
+    ]);
+
+    const petclinicSnap = springPetclinicSnapshotRaw as unknown as Snapshot;
+    const petclinicCards = springPetclinicCardsRaw as unknown as TransactionCard[];
+    expect(petclinicSnap.layersRun).toEqual(
+      expect.arrayContaining(["AST", "BYTECODE", "WIRING", "RUNTIME"]),
+    );
+    expect(petclinicCards.length).toBeGreaterThanOrEqual(15);
+    const showOwnerCard = petclinicCards.find((c) => c.entry.trigger === "GET /owners/{ownerId}");
+    expect(showOwnerCard).toBeDefined();
+    expect(showOwnerCard!.hops.length).toBeGreaterThan(2);
+    expect(showOwnerCard!.hops[0].loc.url).toContain(
+      "https://github.com/spring-projects/spring-petclinic/blob/500158f732419217507c7656904b8e6aa1bcc0d6/",
+    );
+
+    const sfpSnap = springFrameworkSnapshotRaw as unknown as Snapshot;
+    const sfpCards = springFrameworkCardsRaw as unknown as TransactionCard[];
+    expect(sfpSnap.layersRun).toEqual(
+      expect.arrayContaining(["AST", "BYTECODE", "WIRING", "RUNTIME"]),
+    );
+    expect(sfpCards.length).toBeGreaterThanOrEqual(15);
+    const sfpOwnerCard = sfpCards.find((c) => c.entry.trigger === "GET /owners/{ownerId}");
+    expect(sfpOwnerCard).toBeDefined();
+    expect(sfpOwnerCard!.hops.length).toBeGreaterThan(2);
+    expect(sfpOwnerCard!.hops[0].loc.url).toContain(
+      "https://github.com/spring-petclinic/spring-framework-petclinic/blob/d980667952cdfd9c69e87cce2efadc89938af6f0/",
+    );
   });
 });

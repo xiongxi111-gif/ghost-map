@@ -53,7 +53,10 @@ file:line evidence for each hop, aspects (external calls, config keys, branches,
 nodes, and the code version (git commit + build hash) the card was computed from.
 
 Everything is exposed to agents through an **MCP server**, and a small haunted web UI ("the séance room")
-lets humans explore the graph and cards.
+lets humans explore the graph and cards — deployed via GitHub Pages at
+[https://xiongxi111-gif.github.io/ghost-map/](https://xiongxi111-gif.github.io/ghost-map/) with published four-layer
+snapshots and transaction cards for all three demo targets (`haunted-house`, `spring-petclinic`, and
+`spring-framework-petclinic`).
 
 ## How Ghost Map compares (honest version)
 

@@ -271,7 +271,7 @@ public final class CardBuilder {
             case BeanId ignored -> "";
             default -> "";
         };
-        if (binaryName.isEmpty()) {
+        if (binaryName.isEmpty() || binaryName.startsWith("org.springframework.samples.")) {
             return false;
         }
         for (String prefix : FRAMEWORK_PREFIXES) {

@@ -1,0 +1,33 @@
+{
+  "schema": "ghostmap.targets/v1",
+  "defaultTarget": "haunted-house",
+  "targets": [
+    {
+      "id": "haunted-house",
+      "label": "Haunted House (synthetic fixture)",
+      "description": "4-layer ground-truth fixture: Lombok, XML parent beans, @Qualifier, getBean(var), reflection, string registry, @Transactional, JDBC.",
+      "snapshot": "./data/haunted-house.ghostmap.json",
+      "cards": "./data/haunted-house.cards.json",
+      "repo": "https://github.com/xiongxi111-gif/ghost-map",
+      "commit": "69030a517c74bd4871f434d5256b16ffbc9c6b8c"
+    },
+    {
+      "id": "spring-petclinic",
+      "label": "Spring Petclinic (Spring Boot + annotations)",
+      "description": "4-layer snapshot with Spring Data JPA proxy repositories, annotation wiring, and 20 HTTP/main transaction cards.",
+      "snapshot": "./data/spring-petclinic.ghostmap.json",
+      "cards": "./data/spring-petclinic.cards.json",
+      "repo": "https://github.com/spring-projects/spring-petclinic",
+      "commit": "500158f732419217507c7656904b8e6aa1bcc0d6"
+    },
+    {
+      "id": "spring-framework-petclinic",
+      "label": "Spring Framework Petclinic (XML + profile=jdbc)",
+      "description": "4-layer snapshot with Spring XML config (profile=jdbc), XML view controllers, and 22 HTTP/XML transaction cards.",
+      "snapshot": "./data/spring-framework-petclinic.ghostmap.json",
+      "cards": "./data/spring-framework-petclinic.cards.json",
+      "repo": "https://github.com/spring-petclinic/spring-framework-petclinic",
+      "commit": "d980667952cdfd9c69e87cce2efadc89938af6f0"
+    }
+  ]
+}

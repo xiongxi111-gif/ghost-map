@@ -74,7 +74,7 @@ Dates below are Beijing dates. Each task lists the requirements it satisfies.
 - [x] 20. `bench/run.sh`: pinned commits, AST-only vs Ghost Map on ground truth A and B; publish `bench/results.md`
   - _Requirements: 10.1, 10.2_
 - [ ] 21. **Demo-script milestone:** freeze numbers, record ≤3:00 video per `docs/demo-script.md`, upload to YouTube (public) _(numbers frozen, `docs/demo-script.md` & live stdio runner `scripts/demo-mcp-session.mjs` complete; video recording & YouTube upload pending owner)_
-- [ ] 22. Finish `docs/kiro-usage.md`, README results section, English project description; re-verify comparison claims
+- [x] 22. Finish `docs/kiro-usage.md`, README results section, English project description; re-verify comparison claims
 - [ ] 23. Submission checklist: repo public, licence visible in About, `/.kiro` present, app URL live, video ≤3:00
   and public, category Frankenstein, pre-existing code disclosure, optional blog post / #KiroweenHackathon26 post
 

@@ -6,7 +6,7 @@
 > (a tree-sitter parser, a JVM bytecode reader, a Spring wiring resolver, and a live JVM probe), stitched
 > together by one *join policy* and brought to life for agents through MCP.
 
-Status: Task 14 runtime join rules (R06 floor, R08 phantoms) and the first spring-framework-petclinic blind-spot report are complete. Transaction cards, full MCP, and the web UI remain ahead. **Pre-existing code: none.** All code in this repository was written from scratch during the
+Status: **M0–M5 and benchmark/docs complete** (four-layer join R01–R10, schema-validated transaction cards, full 11-tool stdio MCP server registered in `.kiro/settings/mcp.json`, Vite/React/Cytoscape séance room with 3 published demo targets and GitHub Pages workflow, and reproducible benchmark `bench/run.sh` / `bench/results.md`). **Pre-existing code: none.** All code in this repository was written from scratch during the
 Kiroween submission period. Demos use public open-source Java projects only.
 
 ---
@@ -66,15 +66,26 @@ excellent at things Ghost Map does not try to do.
 | Tool | What it does (per its docs) | Where Ghost Map differs |
 |---|---|---|
 | [Aider repo map](https://aider.chat/docs/repomap.html) | Builds a concise map of key classes/functions and signatures (tree-sitter), ranks it with a graph-ranking algorithm over file dependencies, and fits it to a token budget for the LLM. | Repo map is a *context-selection* tool over source symbols. It does not model call edges with evidence, Spring wiring, bytecode-only members, or runtime calls. Ghost Map is a call/wiring graph with per-edge confidence. |
-| [Code-Graph-RAG](https://github.com/vitali87/code-graph-rag) | Tree-sitter-based multi-language knowledge graph in an embedded graph DB; opt-in compiler frontends (incl. `javac` for Java); `cgr trace` merges runtime-observed calls; natural-language Q&A and editing; MCP server. MIT. | Closest neighbour — it already combines tree-sitter, a compiler frontend and runtime traces. Ghost Map is deliberately narrower and deeper for **JVM/Spring**: a **bytecode** layer (post-Lombok, post-annotation-processing), a **Spring wiring** layer (XML `ref`/`parent`, annotations) that resolves interface calls to wired beans, **graded confidence + provenance on every edge**, explicit unresolved/phantom edges with a **blind-spot report**, and **transaction cards**. We did not find Spring wiring or per-edge confidence in its README; we will re-verify before submission. |
+| [Code-Graph-RAG](https://github.com/vitali87/code-graph-rag) | Tree-sitter-based multi-language knowledge graph in an embedded graph DB; opt-in compiler frontends (incl. `javac` for Java); `cgr trace` merges runtime-observed calls; natural-language Q&A and editing; MCP server. MIT. | Closest neighbour — it already combines tree-sitter, a compiler frontend and runtime traces. Ghost Map is deliberately narrower and deeper for **JVM/Spring**: a **bytecode** layer (post-Lombok, post-annotation-processing), a **Spring wiring** layer (XML `ref`/`parent`/profiles, annotations, Spring Data repositories) that resolves interface calls to wired beans, **graded confidence + provenance on every edge**, explicit unresolved/phantom edges with a **blind-spot report**, and **transaction cards**. As of our doc check on 2026-11-14 we did not find Spring wiring or per-edge confidence in its README; our benchmark measures Ghost Map solely against our own `--ast-only` baseline rather than claiming a head-to-head run against external tools. |
 | [SCIP](https://github.com/sourcegraph/scip) / [scip-java](https://github.com/sourcegraph/scip-java) / [LSIF](https://microsoft.github.io/language-server-protocol/specifications/lsif/0.6.0/specification/) · [Sourcegraph precise navigation](https://sourcegraph.com/docs/code-search/code-navigation/precise_code_navigation) | Language-agnostic code-intelligence index formats (SCIP is protobuf-based; LSIF is its predecessor) powering go-to-definition, find-references and find-implementations. scip-java builds the index with the compiler. | Compiler-precise **symbol/reference** data, but no notion of which implementation Spring wires in, no runtime calibration, no confidence, no transaction-level view. Ghost Map could *import* SCIP as an extra evidence layer later (stretch goal). |
 | [CodeQL](https://codeql.github.com/docs/) ([Java guide](https://codeql.github.com/docs/codeql-language-guides/codeql-for-java/)) | Semantic analysis engine: extracts a relational database from a build and lets you query code as data (QL), mainly for security/dataflow analysis. Licensing restricts use to OSS/research unless licensed ([CLI license](https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md)). | Very powerful static analysis, but a query language for humans/security teams, not a confidence-graded navigation map for agents; no runtime calibration layer. Ghost Map is permissively licensed and agent-first. |
 | [OpenLineage](https://openlineage.io/docs/) | Open standard for **data** lineage: a model of jobs, runs and datasets with extensible "facets", emitted by schedulers and data frameworks. | Different domain (data pipelines, not code call graphs). We borrow two ideas: *facets* for attaching aspects to nodes, and *run-level provenance* for recording where each fact came from. |
 
-**What we claim, and how we will prove it.** We do not claim numbers until we measure them. The benchmark in
-[`docs/demo-script.md`](docs/demo-script.md) runs an *AST-only* baseline and Ghost Map on the same public
-projects and reports, for runtime-observed call edges: how many each approach predicted, how many it missed,
-and how many unresolved sites it flagged honestly. Results will be published with the scripts to reproduce them.
+**What we measured (reproducible via `./bench/run.sh`).** We compare Ghost Map against our own **AST-only** baseline
+(`--ast-only`, L1 tree-sitter source parsing—never mislabelled as a third-party product) on pinned commits. Full
+inputs, commits, snapshot hashes, and caveats are published in [`bench/results.md`](bench/results.md):
+
+| Benchmark | AST-only (L1) | Ghost Map (4 layers) | Notes |
+|---|---:|---:|---|
+| Ground Truth A — `fixtures/haunted-house` (12 hand-labelled edges, 9 causes) | **0 / 12** (0.00%, 12 silent misses) | **12 / 12** (100.00% handled: 10 predicted + 2 flagged `UNRESOLVED`, 0 silent misses) | Recovers Lombok, `@Qualifier`, XML `parent`, constant `getBean`, registry, proxy, JDBC; flags variable `getBean(var)` and `Method.invoke` (`UNRESOLVED` + linked `PHANTOM`) |
+| Ground Truth B1 — `spring-petclinic` (`500158f`, exercised code only) | 64 edges; **37 / 290 (12.76%)** main-scope exercised recall (37/746 = 4.96% all pairs) | 1,108 edges; **40 / 290 (13.79%)** main-scope exercised recall (40/746 = 5.36% all pairs) | Surfaces 250 main-scope Hibernate/Thymeleaf/Spring MVC runtime phantoms honestly |
+| Ground Truth B2 — `spring-framework-petclinic` (`d980667`, `--spring-profile jdbc`, exercised code only) | 84 edges; **66 / 136 (48.53%)** main-scope exercised recall (66/417 = 15.83% all pairs) | 977 edges; **69 / 136 (50.74%)** main-scope exercised recall (69/417 = 16.55% all pairs) | Flags **13** explicit `UNRESOLVED` injection sites across overlapping profiles |
+
+> **Honesty caveat:** Petclinic recall is measured strictly over pairs exercised by each project's Maven test suite
+> (indexing `src/main/java` and `target/classes` symmetrically) and must not be extrapolated to un-exercised code.
+
+See [`docs/project-description.md`](docs/project-description.md) for the full English project overview and
+[`docs/demo-script.md`](docs/demo-script.md) for the ≤3:00 demo storyboard.
 
 ## Demo targets (public, Apache-2.0)
 
@@ -98,28 +109,20 @@ Third-party libraries are used only as declared dependencies, never copied in. T
 | `ghostmap-mcp` | official MCP Java SDK (MIT) | JSON schemas, tool handling, and newline-delimited stdio transport |
 | `fixtures/haunted-house` | Spring Framework (Apache-2.0), Lombok (MIT) | synthetic wiring, proxy, JDBC, and generated-member target |
 | `fixtures/haunted-house` (test) | Spring Test (Apache-2.0), H2 (MPL-2.0/EPL-1.0), Jackson (Apache-2.0), JUnit 5 (EPL-2.0) | executable fixture and ground-truth validation |
-| `web/` | React, React DOM (MIT) | UI |
-| `web/` (build) | Vite, `@vitejs/plugin-react` (MIT), TypeScript (Apache-2.0), `@types/react*` (MIT) | static build |
-
-Planned, added by the task that first needs them (see [`tasks.md`](.kiro/specs/ghost-map-core/tasks.md)):
-Cytoscape.js (MIT), fast-check (MIT).
+| `ghostmap-model` | Jackson 3 (Apache-2.0), `networknt/json-schema-validator` (Apache-2.0) | deterministic snapshot & card JSON serialisation and draft 2020-12 card schema validation |
+| `web/` | React, React DOM (MIT), Cytoscape.js (MIT) | séance room UI and interactive graph |
+| `web/` (build & test) | Vite, `@vitejs/plugin-react` (MIT), TypeScript (Apache-2.0), `@types/react*` (MIT), `@types/cytoscape` (MIT), Vitest (MIT), fast-check (MIT) | static GitHub Pages build and view-model property tests |
 
 L1 uses the permitted `bonede/tree-sitter-ng` fallback behind `SourceLayer`. The official jtreesitter artifact
 requires separately installed native tree-sitter and Java grammar libraries; it does not provide a self-contained
 Maven/CI runtime. tree-sitter-ng packages those native libraries for the supported CI platforms, avoiding an
 undeclared system installation.
 
-The fixed-order static join runs with `new JoinPolicy().join(sourceFacts, bytecodeFacts, wiringFacts)`; wiring facts
-are optional, so existing L1/L2-only calls remain valid. R05 narrows wired virtual candidates, while R07 emits a
-resolved or explicit `UNRESOLVED` edge for each detected dynamic bytecode site. The result is a `JoinedGraph`
-containing canonical model nodes, scored edges, unresolved provisional nodes, and diagnostics. The `index` command
-adds target version metadata and serialises it as `ghostmap.snapshot/v1`.
-
-Run XML and annotation wiring together with
-`new WiringLayer().analyse(new LayerInput(Optional.empty(), classRoots, resourceRoots))`; use
-`LayerInput.forResourceRoots(resourceRoot)` for XML-only analysis. The layer uses secure JDK StAX plus direct ASM
-metadata reads. It never loads target classes, boots Spring, or fetches external XML resources. Wiring is not
-included in the default `index` command yet, so the committed M1 snapshots remain unchanged.
+The fixed-order join runs with `new JoinPolicy().join(sourceFacts, bytecodeFacts, wiringFacts, runtimeFacts)` across
+rules `R01`–`R10` (wiring and runtime inputs are optional). `index` supports `--src`, `--classes`, `--resources`,
+`--spring-profile`, `--runtime`, and `--ast-only`, writing git-repo-relative `loc.file` paths and `ghostmap.snapshot/v1`
+JSON. `WiringLayer` uses secure JDK StAX plus direct ASM metadata reads—it never loads target classes, boots Spring, or
+fetches external XML resources.
 
 ## Build
 
@@ -181,19 +184,21 @@ validates and summarizes the resulting JSONL, and keeps all raw output under git
 
 ## MCP server
 
-Build the runnable jar, then start the read-only stdio server with one snapshot:
+Build the runnable shaded jar, then start the read-only stdio server with any snapshot:
 
 ```bash
-./mvnw -q -pl ghostmap-mcp -am package
+./mvnw -q -pl ghostmap-mcp -am package -DskipTests
 java -jar ghostmap-mcp/target/ghostmap-mcp-all.jar \
-  --snapshot snapshots/haunted-house-static.ghostmap.json
+  --snapshot snapshots/haunted-house.ghostmap.json
 ```
 
-The Task 11 server advertises only `who_injects`. Its `beanOrType` input accepts canonical `b:` or `t:` ids,
-bean names, and unique type simple or binary names. Results include the snapshot id, code version, wiring-edge
-provenance, confidence, join rule ids, locatable evidence, and XML parent inheritance. Missing and ambiguous
-symbols return structured `NOT_FOUND` and `AMBIGUOUS` tool errors. The committed M1 snapshots remain unchanged;
-a snapshot must contain L3 `BINDS` and `INJECTS` edges for the query to return wiring chains.
+The server exposes all 11 read-only tools from `design.md` over newline-delimited JSON-RPC stdio (and is registered in
+[`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)): `ghostmap_status`, `find_symbol`, `get_callees`, `get_callers`,
+`get_edge_evidence`, `list_entrypoints`, `get_transaction_card`, `list_unresolved`, `blind_spot_report`, `explain_path`,
+and `who_injects`. Results include `snapshotId`, `codeVersion`, provenance, confidence, rule IDs, and per-layer
+evidence, with `maxResults` / `--max-bytes` truncation and structured errors (`NOT_FOUND`, `AMBIGUOUS`,
+`STALE_SNAPSHOT`, `TOO_LARGE`, `INVALID_ARGUMENT`). Run `node scripts/demo-mcp-session.mjs` for a live end-to-end stdio
+walkthrough.
 
 ## Repository layout
 

@@ -53,9 +53,10 @@ Dates below are Beijing dates. Each task lists the requirements it satisfies.
   - property: conservation of runtime pairs
   - _Requirements: 5.6, 6.1–6.3_
   - **Checkpoint:** first honest blind-spot report on spring-framework-petclinic.
+- [x] 14.5. Four-layer join & CLI wiring loop: emit L2 `EXTENDS`/`IMPLEMENTS` and L3 `BINDS`/`INJECTS`/`UNRESOLVED` edges, XML `<beans profile="...">` filtering, Spring Data `Repository` proxy beans, CLI `--resources`/`--spring-profile`, and git-repo-relative `loc.file`
 
 ## M4 — Cards + MCP (Nov 28–30)
-- [ ] 15. R10 Roles & aspects; entry-point detection (HTTP mappings, XML-mapped controllers, main, scheduled, listeners)
+- [x] 15. R10 Roles & aspects; entry-point detection (HTTP mappings, XML-mapped controllers, main, scheduled, listeners)
   - _Requirements: 7.1, 7.3_
 - [ ] 16. Card builder + JSON-schema validation; gaps for UNRESOLVED; code version on every card
   - card properties: viaEdge exists, valid order, gaps inside hops

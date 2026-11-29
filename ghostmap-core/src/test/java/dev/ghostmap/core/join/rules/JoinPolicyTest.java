@@ -34,7 +34,7 @@ class JoinPolicyTest {
     @Test
     void emptyAndSingleLayerFactsDoNotCrash() {
         JoinPolicy policy = new JoinPolicy();
-        assertEquals(List.of("R01", "R02", "R03", "R04", "R05", "R06", "R07", "R08", "R09"),
+        assertEquals(List.of("R01", "R02", "R03", "R04", "R05", "R06", "R07", "R08", "R09", "R10"),
                 policy.ruleIds());
         assertEquals(new JoinedGraph(List.of(), List.of(), List.of(), List.of()), policy.join());
 

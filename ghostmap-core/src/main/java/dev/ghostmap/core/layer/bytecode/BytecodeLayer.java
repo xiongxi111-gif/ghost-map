@@ -21,6 +21,7 @@ import dev.ghostmap.model.JsonValue;
 import dev.ghostmap.model.JsonValue.ArrayValue;
 import dev.ghostmap.model.JsonValue.BooleanValue;
 import dev.ghostmap.model.JsonValue.NumberValue;
+import dev.ghostmap.model.JsonValue.ObjectValue;
 import dev.ghostmap.model.JsonValue.StringValue;
 import dev.ghostmap.model.LayerId;
 import dev.ghostmap.model.NodeKind;
@@ -249,6 +250,7 @@ public final class BytecodeLayer implements Layer {
         private final List<FactNode> memberNodes = new ArrayList<>();
         private final List<EdgeFact> edges = new ArrayList<>();
         private final List<String> annotations = new ArrayList<>();
+        private final Map<String, JsonValue> annotationValues = new LinkedHashMap<>();
         private final Map<String, String> recordComponents = new HashMap<>();
         private final Set<String> registryFields = new LinkedHashSet<>();
         private String internalName;
@@ -291,8 +293,9 @@ public final class BytecodeLayer implements Layer {
 
         @Override
         public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
-            annotations.add(Type.getType(descriptor).getClassName());
-            return null;
+            String className = Type.getType(descriptor).getClassName();
+            annotations.add(className);
+            return annotationValueCollector(className, annotationValues);
         }
 
         @Override
@@ -331,6 +334,9 @@ public final class BytecodeLayer implements Layer {
             if (superName != null) {
                 extras.put("superName", new StringValue(superName.replace('/', '.')));
             }
+            if (!annotationValues.isEmpty()) {
+                extras.put("annotationValues", new ObjectValue(annotationValues));
+            }
             String binaryName = type.binaryName();
             int simpleNameStart = Math.max(binaryName.lastIndexOf('.'), binaryName.lastIndexOf('$')) + 1;
             FactNode classNode = new FactNode(canonical(type), NodeKind.TYPE,
@@ -353,6 +359,7 @@ public final class BytecodeLayer implements Layer {
             private final String descriptor;
             private final Consumer<FactNode> sink;
             private final List<String> fieldAnnotations = new ArrayList<>();
+            private final Map<String, JsonValue> fieldAnnotationValues = new LinkedHashMap<>();
 
             private FieldCollector(int fieldAccess, String name, String descriptor, Consumer<FactNode> sink) {
                 super(Opcodes.ASM9);
@@ -364,8 +371,9 @@ public final class BytecodeLayer implements Layer {
 
             @Override
             public AnnotationVisitor visitAnnotation(String annotationDescriptor, boolean visible) {
-                fieldAnnotations.add(Type.getType(annotationDescriptor).getClassName());
-                return null;
+                String className = Type.getType(annotationDescriptor).getClassName();
+                fieldAnnotations.add(className);
+                return annotationValueCollector(className, fieldAnnotationValues);
             }
 
             @Override
@@ -373,9 +381,12 @@ public final class BytecodeLayer implements Layer {
                 boolean recordGenerated = (access & Opcodes.ACC_RECORD) != 0
                         && descriptor.equals(recordComponents.get(name));
                 Set<String> reasons = generationReasons(fieldAccess, fieldAnnotations, false, recordGenerated);
-                Map<String, JsonValue> extras = Map.of(
-                        "descriptor", new StringValue(descriptor),
-                        "recordComponentBackingField", new BooleanValue(recordGenerated));
+                Map<String, JsonValue> extras = new LinkedHashMap<>();
+                extras.put("descriptor", new StringValue(descriptor));
+                extras.put("recordComponentBackingField", new BooleanValue(recordGenerated));
+                if (!fieldAnnotationValues.isEmpty()) {
+                    extras.put("annotationValues", new ObjectValue(fieldAnnotationValues));
+                }
                 sink.accept(new FactNode(canonical(new FieldId(type.binaryName(), name, descriptor)), NodeKind.FIELD,
                         name, Optional.of(type), attributes(fieldAccess, fieldAnnotations, !reasons.isEmpty(), reasons,
                         classFile, extras), Optional.empty()));
@@ -388,11 +399,14 @@ public final class BytecodeLayer implements Layer {
             private final String descriptor;
             private final Consumer<FactNode> sink;
             private final List<String> methodAnnotations = new ArrayList<>();
+            private final Map<String, JsonValue> methodAnnotationValues = new LinkedHashMap<>();
             private final MethodId methodId;
             private int currentLine;
             private int firstLine = Integer.MAX_VALUE;
             private int lastLine = Integer.MIN_VALUE;
             private String pendingStringConstant;
+            private String recentStringConstant;
+            private int branchCount;
 
             private MethodCollector(int methodAccess, String name, String descriptor, Consumer<FactNode> sink) {
                 super(Opcodes.ASM9);
@@ -405,8 +419,9 @@ public final class BytecodeLayer implements Layer {
 
             @Override
             public AnnotationVisitor visitAnnotation(String annotationDescriptor, boolean visible) {
-                methodAnnotations.add(Type.getType(annotationDescriptor).getClassName());
-                return null;
+                String className = Type.getType(annotationDescriptor).getClassName();
+                methodAnnotations.add(className);
+                return annotationValueCollector(className, methodAnnotationValues);
             }
 
             @Override
@@ -420,6 +435,9 @@ public final class BytecodeLayer implements Layer {
             public void visitLdcInsn(Object value) {
                 if (value instanceof String string) {
                     pendingStringConstant = string;
+                    if (!string.isBlank()) {
+                        recentStringConstant = string;
+                    }
                 }
             }
 
@@ -451,6 +469,21 @@ public final class BytecodeLayer implements Layer {
             @Override
             public void visitJumpInsn(int opcode, Label label) {
                 pendingStringConstant = null;
+                if (opcode != Opcodes.GOTO && opcode != Opcodes.JSR) {
+                    branchCount++;
+                }
+            }
+
+            @Override
+            public void visitTableSwitchInsn(int min, int max, Label dflt, Label... labels) {
+                pendingStringConstant = null;
+                branchCount++;
+            }
+
+            @Override
+            public void visitLookupSwitchInsn(Label dflt, int[] keys, Label[] labels) {
+                pendingStringConstant = null;
+                branchCount++;
             }
 
             @Override
@@ -465,8 +498,16 @@ public final class BytecodeLayer implements Layer {
                 int offset = reader.instructionOffset();
                 OptionalInt line = currentLine > 0 ? OptionalInt.of(currentLine) : OptionalInt.empty();
                 BytecodeDynamicKind dynamic = dynamicKind(owner, invokedName);
-                Optional<String> constantString = dynamic == BytecodeDynamicKind.NONE
-                        ? Optional.empty() : Optional.ofNullable(pendingStringConstant);
+                Optional<String> constantString;
+                if (dynamic != BytecodeDynamicKind.NONE) {
+                    constantString = Optional.ofNullable(pendingStringConstant);
+                } else if (capturesLiteralArgument(owner, invokedName)) {
+                    constantString = Optional.ofNullable(pendingStringConstant != null
+                            ? pendingStringConstant : recentStringConstant);
+                    recentStringConstant = null;
+                } else {
+                    constantString = Optional.empty();
+                }
                 pendingStringConstant = null;
                 DispatchKind dispatch = dispatch(invocationKind, dynamic, "");
                 Evidence.Bytecode evidence = new Evidence.Bytecode(classFile, offset,
@@ -505,6 +546,12 @@ public final class BytecodeLayer implements Layer {
                 extras.put("bridge", new BooleanValue(bridge));
                 extras.put("descriptor", new StringValue(descriptor));
                 extras.put("native", new BooleanValue((methodAccess & Opcodes.ACC_NATIVE) != 0));
+                if (branchCount > 0) {
+                    extras.put("branchCount", new NumberValue(BigDecimal.valueOf(branchCount)));
+                }
+                if (!methodAnnotationValues.isEmpty()) {
+                    extras.put("annotationValues", new ObjectValue(methodAnnotationValues));
+                }
                 Optional<SourceLocation> location = Optional.empty();
                 if (sourceFile != null && firstLine != Integer.MAX_VALUE) {
                     location = Optional.of(new SourceLocation(sourceFile, firstLine, lastLine));
@@ -569,6 +616,115 @@ public final class BytecodeLayer implements Layer {
             }
             return BytecodeDynamicKind.NONE;
         }
+    }
+
+    private static boolean capturesLiteralArgument(String owner, String methodName) {
+        if (owner.startsWith("org/springframework/jdbc/core/")
+                || owner.startsWith("jakarta/persistence/EntityManager")
+                || owner.startsWith("javax/persistence/EntityManager")
+                || owner.startsWith("java/sql/")) {
+            return true;
+        }
+        if (owner.startsWith("org/springframework/web/client/")
+                || owner.startsWith("org/springframework/web/reactive/function/client/")
+                || owner.startsWith("java/net/http/HttpRequest")
+                || owner.startsWith("org/springframework/kafka/core/KafkaTemplate")
+                || owner.startsWith("org/springframework/jms/core/JmsTemplate")
+                || owner.startsWith("org/springframework/amqp/rabbit/core/RabbitTemplate")) {
+            return true;
+        }
+        if (owner.startsWith("org/springframework/core/env/")) {
+            return methodName.contains("Property");
+        }
+        return "java/lang/System".equals(owner)
+                && ("getProperty".equals(methodName) || "getenv".equals(methodName));
+    }
+
+    private static AnnotationVisitor annotationValueCollector(String annotationClassName,
+                                                              Map<String, JsonValue> target) {
+        Map<String, JsonValue> values = new LinkedHashMap<>();
+        return new AnnotationVisitor(Opcodes.ASM9) {
+            @Override
+            public void visit(String name, Object value) {
+                if (name != null) {
+                    toJsonValue(value).ifPresent(json -> values.put(name, json));
+                }
+            }
+
+            @Override
+            public void visitEnum(String name, String descriptor, String value) {
+                if (name != null && value != null) {
+                    values.put(name, new StringValue(value));
+                }
+            }
+
+            @Override
+            public AnnotationVisitor visitArray(String name) {
+                if (name == null) {
+                    return null;
+                }
+                List<JsonValue> items = new ArrayList<>();
+                return new AnnotationVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visit(String ignored, Object value) {
+                        toJsonValue(value).ifPresent(items::add);
+                    }
+
+                    @Override
+                    public void visitEnum(String ignored, String descriptor, String value) {
+                        if (value != null) {
+                            items.add(new StringValue(value));
+                        }
+                    }
+
+                    @Override
+                    public void visitEnd() {
+                        values.put(name, new ArrayValue(items));
+                    }
+                };
+            }
+
+            @Override
+            public void visitEnd() {
+                if (!values.isEmpty()) {
+                    target.put(annotationClassName, new ObjectValue(values));
+                }
+            }
+        };
+    }
+
+    private static Optional<JsonValue> toJsonValue(Object value) {
+        if (value instanceof String string) {
+            return Optional.of(new StringValue(string));
+        }
+        if (value instanceof Boolean bool) {
+            return Optional.of(new BooleanValue(bool));
+        }
+        if (value instanceof Integer integer) {
+            return Optional.of(new NumberValue(BigDecimal.valueOf(integer)));
+        }
+        if (value instanceof Long longValue) {
+            return Optional.of(new NumberValue(BigDecimal.valueOf(longValue)));
+        }
+        if (value instanceof Double doubleValue && Double.isFinite(doubleValue)) {
+            return Optional.of(new NumberValue(BigDecimal.valueOf(doubleValue)));
+        }
+        if (value instanceof Float floatValue && Float.isFinite(floatValue)) {
+            return Optional.of(new NumberValue(BigDecimal.valueOf(floatValue)));
+        }
+        if (value instanceof Short shortValue) {
+            return Optional.of(new NumberValue(BigDecimal.valueOf(shortValue)));
+        }
+        if (value instanceof Byte byteValue) {
+            return Optional.of(new NumberValue(BigDecimal.valueOf(byteValue)));
+        }
+        if (value instanceof Character character) {
+            return Optional.of(new StringValue(character.toString()));
+        }
+        if (value instanceof Type type) {
+            return Optional.of(new StringValue(type.getClassName()));
+        }
+        return Optional.empty();
     }
 
     private static Set<String> generationReasons(int access, List<String> annotations,

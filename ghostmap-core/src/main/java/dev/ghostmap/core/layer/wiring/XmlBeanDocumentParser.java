@@ -58,10 +58,14 @@ final class XmlBeanDocumentParser {
         List<BeanBuilder> beanBuilders = new ArrayList<>();
         List<AliasDeclaration> aliases = new ArrayList<>();
         List<ImportDeclaration> imports = new ArrayList<>();
+        List<XmlViewController> viewControllers = new ArrayList<>();
         Set<String> skippedProfiles = new LinkedHashSet<>();
         Deque<BeanBuilder> beanStack = new ArrayDeque<>();
         Deque<PointFrame> pointStack = new ArrayDeque<>();
         Deque<Boolean> beansActiveStack = new ArrayDeque<>();
+        String pendingPropKey = null;
+        int pendingPropLine = 0;
+        StringBuilder pendingPropText = null;
         XMLStreamReader reader = null;
         try {
             XMLInputFactory factory = secureFactory();
@@ -70,6 +74,12 @@ final class XmlBeanDocumentParser {
                 int event = reader.next();
                 if (event == XMLStreamConstants.DTD || event == XMLStreamConstants.ENTITY_REFERENCE) {
                     throw new SecurityXmlException("DTD and entity references are forbidden");
+                }
+                if (event == XMLStreamConstants.CHARACTERS || event == XMLStreamConstants.CDATA) {
+                    if (pendingPropText != null) {
+                        pendingPropText.append(reader.getText());
+                    }
+                    continue;
                 }
                 if (event == XMLStreamConstants.START_ELEMENT) {
                     String element = reader.getLocalName();
@@ -93,6 +103,28 @@ final class XmlBeanDocumentParser {
                         case "constructor-arg" -> startConstructorArgument(reader, context, line,
                                 beanStack, pointStack);
                         case "ref", "idref" -> addNestedReference(reader, context, line, beanStack, pointStack);
+                        case "view-controller" -> {
+                            String controllerPath = attribute(reader, "path");
+                            if (!controllerPath.isBlank()) {
+                                viewControllers.add(new XmlViewController(controllerPath,
+                                        attribute(reader, "view-name"), context, line));
+                            }
+                        }
+                        case "prop" -> {
+                            String key = attribute(reader, "key");
+                            if (!beanStack.isEmpty() && key.startsWith("/")) {
+                                pendingPropKey = key;
+                                pendingPropLine = line;
+                                pendingPropText = new StringBuilder();
+                            }
+                        }
+                        case "entry" -> {
+                            String key = attribute(reader, "key");
+                            String target = firstNonBlank(attribute(reader, "value-ref"), attribute(reader, "value"));
+                            if (!beanStack.isEmpty() && key.startsWith("/") && !target.isBlank()) {
+                                beanStack.peek().addUrlMapping(key, target, context, line);
+                            }
+                        }
                         case "alias" -> {
                             if (beanStack.isEmpty()) {
                                 aliases.add(new AliasDeclaration(attribute(reader, "name"),
@@ -117,7 +149,14 @@ final class XmlBeanDocumentParser {
                     if (!beansActiveStack.isEmpty() && !beansActiveStack.peek()) {
                         continue;
                     }
-                    if ("bean".equals(element) && !beanStack.isEmpty()) {
+                    if ("prop".equals(element) && pendingPropText != null) {
+                        String target = pendingPropText.toString().strip();
+                        if (!beanStack.isEmpty() && !target.isBlank()) {
+                            beanStack.peek().addUrlMapping(pendingPropKey, target, context, pendingPropLine);
+                        }
+                        pendingPropKey = null;
+                        pendingPropText = null;
+                    } else if ("bean".equals(element) && !beanStack.isEmpty()) {
                         beanStack.pop();
                     } else if (("property".equals(element) || "constructor-arg".equals(element))
                             && !pointStack.isEmpty() && pointStack.peek().element().equals(element)) {
@@ -126,7 +165,8 @@ final class XmlBeanDocumentParser {
                 }
             }
             List<RawBean> beans = beanBuilders.stream().map(BeanBuilder::snapshot).toList();
-            return Optional.of(new ParsedDocument(path, context, beans, aliases, imports, skippedProfiles));
+            return Optional.of(new ParsedDocument(path, context, beans, aliases, imports, skippedProfiles,
+                    viewControllers));
         } catch (SecurityXmlException exception) {
             diagnostics.accept(diagnostic(DiagnosticCode.XML_SECURITY_VIOLATION, context,
                     reader == null ? 1 : line(reader), exception.getMessage()));
@@ -344,22 +384,30 @@ final class XmlBeanDocumentParser {
 
     record ParsedDocument(Path path, String context, List<RawBean> beans,
                           List<AliasDeclaration> aliases, List<ImportDeclaration> imports,
-                          Set<String> skippedProfiles) {
+                          Set<String> skippedProfiles, List<XmlViewController> viewControllers) {
         ParsedDocument {
             beans = List.copyOf(beans);
             aliases = List.copyOf(aliases);
             imports = List.copyOf(imports);
             skippedProfiles = Set.copyOf(skippedProfiles);
+            viewControllers = List.copyOf(viewControllers);
         }
     }
 
     record RawBean(BeanId beanId, List<String> inlineAliases, String declaredClass, String declaredScope,
                    boolean abstractBean, String parentName, String file, int line, boolean inner,
-                   boolean emit, Map<String, RawInjection> values) {
+                   boolean emit, Map<String, RawInjection> values, List<UrlMapping> urlMappings) {
         RawBean {
             inlineAliases = List.copyOf(inlineAliases);
             values = Map.copyOf(values);
+            urlMappings = List.copyOf(urlMappings);
         }
+    }
+
+    record UrlMapping(String path, String target, String file, int line) {
+    }
+
+    record XmlViewController(String path, String viewName, String file, int line) {
     }
 
     record RawInjection(String key, WiringInjectionPoint point, Optional<String> referenceName,
@@ -387,6 +435,7 @@ final class XmlBeanDocumentParser {
         private final boolean inner;
         private final boolean emit;
         private final Map<String, RawInjection> values = new LinkedHashMap<>();
+        private final List<UrlMapping> urlMappings = new ArrayList<>();
         private int innerOrdinal;
         private int constructorOrdinal;
         private int referenceOrdinal;
@@ -408,7 +457,11 @@ final class XmlBeanDocumentParser {
 
         RawBean snapshot() {
             return new RawBean(beanId, aliases, declaredClass, declaredScope, abstractBean, parentName,
-                    file, line, inner, emit, values);
+                    file, line, inner, emit, values, urlMappings);
+        }
+
+        void addUrlMapping(String path, String target, String sourceFile, int sourceLine) {
+            urlMappings.add(new UrlMapping(path, target, sourceFile, sourceLine));
         }
 
         void setTarget(String key, WiringInjectionPoint point, Optional<String> reference,

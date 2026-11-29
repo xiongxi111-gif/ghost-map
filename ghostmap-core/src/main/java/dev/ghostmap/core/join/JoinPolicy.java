@@ -9,12 +9,13 @@ import dev.ghostmap.core.join.rules.R06RuntimeFloor;
 import dev.ghostmap.core.join.rules.R07DynamicSites;
 import dev.ghostmap.core.join.rules.R08Phantoms;
 import dev.ghostmap.core.join.rules.R09Conflicts;
+import dev.ghostmap.core.join.rules.R10RolesAndAspects;
 import dev.ghostmap.core.layer.LayerFacts;
 
 import java.util.Arrays;
 import java.util.List;
 
-/** Fixed-order join policy, including runtime floor (R06) and phantom (R08) rules. */
+/** Fixed-order join policy covering rules R01 through R10. */
 public final class JoinPolicy {
     public static final String VERSION = "jp/v1";
 
@@ -47,6 +48,7 @@ public final class JoinPolicy {
                 new R06RuntimeFloor(),
                 new R07DynamicSites(),
                 new R08Phantoms(),
-                new R09Conflicts());
+                new R09Conflicts(),
+                new R10RolesAndAspects());
     }
 }

@@ -14,6 +14,7 @@ import dev.ghostmap.core.layer.wiring.XmlBeanDocumentParser.ImportDeclaration;
 import dev.ghostmap.core.layer.wiring.XmlBeanDocumentParser.ParsedDocument;
 import dev.ghostmap.core.layer.wiring.XmlBeanDocumentParser.RawBean;
 import dev.ghostmap.core.layer.wiring.XmlBeanDocumentParser.RawInjection;
+import dev.ghostmap.core.layer.wiring.XmlBeanDocumentParser.XmlViewController;
 import dev.ghostmap.model.CanonicalId;
 import dev.ghostmap.model.CanonicalId.BeanId;
 import dev.ghostmap.model.CanonicalId.TypeId;
@@ -112,6 +113,13 @@ public final class WiringLayer implements Layer {
             if (!bean.abstractBean()) {
                 emitBind(bean, resolved, edges, diagnostics);
                 emitInjections(bean, resolved, unified, edges, diagnostics);
+            }
+        }
+        for (ParsedDocument document : documents.values().stream()
+                .sorted(Comparator.comparing(ParsedDocument::context)).toList()) {
+            int index = 0;
+            for (XmlViewController controller : document.viewControllers()) {
+                nodes.add(viewControllerNode(document.context(), controller, index++));
             }
         }
         nodes.addAll(annotationScan.nodes());
@@ -450,8 +458,27 @@ public final class WiringLayer implements Layer {
         if (!bean.parentName().isBlank()) {
             attrs.put("parent", new StringValue(bean.parentName()));
         }
+        if (!bean.urlMappings().isEmpty()) {
+            attrs.put("urlMappings", array(bean.urlMappings().stream()
+                    .map(mapping -> mapping.path() + "->" + mapping.target())
+                    .collect(java.util.stream.Collectors.toSet())));
+        }
         return new FactNode(canonical(bean.beanId()), NodeKind.BEAN, bean.beanId().beanId(), Optional.empty(), attrs,
                 new SourceLocation(bean.file(), bean.line(), bean.line()));
+    }
+
+    private static FactNode viewControllerNode(String context, XmlViewController controller, int index) {
+        BeanId id = new BeanId(context, "$mvcViewController$" + controller.line() + '$' + index);
+        Map<String, JsonValue> attrs = new LinkedHashMap<>();
+        attrs.put("aliases", new ArrayValue(List.of()));
+        attrs.put("generated", new BooleanValue(true));
+        attrs.put("path", new StringValue(controller.path()));
+        if (!controller.viewName().isBlank()) {
+            attrs.put("viewName", new StringValue(controller.viewName()));
+        }
+        attrs.put("xmlViewController", new BooleanValue(true));
+        return new FactNode(canonical(id), NodeKind.BEAN, controller.path(), Optional.empty(), attrs,
+                new SourceLocation(controller.file(), controller.line(), controller.line()));
     }
 
     private static void emitBind(RawBean bean, EffectiveBean effective, List<EdgeFact> edges,

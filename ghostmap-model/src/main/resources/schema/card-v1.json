@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ghostmap.dev/schema/card/v1.json",
+  "title": "Ghost Map transaction card",
+  "type": "object",
+  "required": ["schema", "cardId", "entry", "codeVersion", "snapshotId", "hops", "gaps", "summary"],
+  "properties": {
+    "schema": { "const": "ghostmap.card/v1" },
+    "cardId": { "type": "string" },
+    "snapshotId": { "type": "string" },
+    "codeVersion": {
+      "type": "object",
+      "required": ["commit", "dirty", "classHash"],
+      "properties": {
+        "repo": { "type": "string" },
+        "commit": { "type": "string" },
+        "dirty": { "type": "boolean" },
+        "classHash": { "type": "string" }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["nodeId", "kind", "trigger"],
+      "properties": {
+        "nodeId": { "type": "string" },
+        "kind": { "enum": ["HTTP", "XML_MAPPING", "MAIN", "SCHEDULED", "LISTENER"] },
+        "trigger": { "type": "string" }
+      }
+    },
+    "hops": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["seq", "depth", "nodeId", "role", "loc", "viaEdge", "provenance", "confidence"],
+        "properties": {
+          "seq": { "type": "integer", "minimum": 0 },
+          "depth": { "type": "integer", "minimum": 0 },
+          "nodeId": { "type": "string" },
+          "role": { "enum": ["ENTRY", "CONTROLLER", "SERVICE", "DAO", "DB", "EXTERNAL", "OTHER"] },
+          "loc": {
+            "type": "object",
+            "required": ["file", "line"],
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer" },
+              "url": { "type": "string", "format": "uri" }
+            }
+          },
+          "viaEdge": { "type": ["string", "null"] },
+          "provenance": {
+            "type": "array",
+            "items": { "enum": ["AST", "BYTECODE", "WIRING", "RUNTIME"] }
+          },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "aspects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind", "detail"],
+              "properties": {
+                "kind": {
+                  "enum": ["EXTERNAL_CALL", "DB_ACCESS", "CONFIG", "TRANSACTION", "BRANCH", "SECURITY", "ASYNC"]
+                },
+                "detail": { "type": "string" },
+                "loc": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["siteId", "dispatch", "fromNodeId", "loc"],
+        "properties": {
+          "siteId": { "type": "string" },
+          "dispatch": { "type": "string" },
+          "fromNodeId": { "type": "string" },
+          "loc": { "type": "object" },
+          "partialKey": { "type": ["string", "null"] },
+          "phantomsObserved": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["hopCount", "minConfidence", "touches"],
+      "properties": {
+        "hopCount": { "type": "integer" },
+        "minConfidence": { "type": "number" },
+        "touches": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

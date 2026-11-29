@@ -76,7 +76,7 @@ Dates below are Beijing dates. Each task lists the requirements it satisfies.
 - [ ] 21. **Demo-script milestone:** freeze numbers, record ≤3:00 video per `docs/demo-script.md`, upload to YouTube (public) _(numbers frozen, `docs/demo-script.md` & live stdio runner `scripts/demo-mcp-session.mjs` complete; video recording & YouTube upload pending owner)_
 - [x] 22. Finish `docs/kiro-usage.md`, README results section, English project description; re-verify comparison claims
 - [ ] 23. Submission checklist: repo public, licence visible in About, `/.kiro` present, app URL live, video ≤3:00
-  and public, category Frankenstein, pre-existing code disclosure, optional blog post / #KiroweenHackathon26 post
+  and public, category Frankenstein, pre-existing code disclosure, optional blog post / #KiroweenHackathon26 post _(checklist written at `docs/submission-checklist.md`; push, Pages source setting, YouTube upload, Devpost submit, and optional social post pending owner)_
 
 ## Stretch (only if ahead)
 - [ ] S1. SCIP import as an extra evidence layer

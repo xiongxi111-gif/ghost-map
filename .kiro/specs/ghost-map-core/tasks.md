@@ -71,7 +71,7 @@ Dates below are Beijing dates. Each task lists the requirements it satisfies.
 - [x] 19. Publish snapshots + cards for the demo targets; deploy to GitHub Pages (working app URL)
 
 ## M6 — Benchmark, demo, write-up (Dec 2–4)
-- [ ] 20. `bench/run.sh`: pinned commits, AST-only vs Ghost Map on ground truth A and B; publish `bench/results.md`
+- [x] 20. `bench/run.sh`: pinned commits, AST-only vs Ghost Map on ground truth A and B; publish `bench/results.md`
   - _Requirements: 10.1, 10.2_
 - [ ] 21. **Demo-script milestone:** freeze numbers, record ≤3:00 video per `docs/demo-script.md`, upload to YouTube (public)
 - [ ] 22. Finish `docs/kiro-usage.md`, README results section, English project description; re-verify comparison claims

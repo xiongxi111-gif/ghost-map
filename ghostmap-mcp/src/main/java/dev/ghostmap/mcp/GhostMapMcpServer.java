@@ -23,10 +23,10 @@ public final class GhostMapMcpServer {
 
     public static void main(String[] args) {
         try {
-            Path snapshotPath = snapshotPath(args);
-            Snapshot snapshot = loadSnapshot(snapshotPath);
+            ServerConfig config = parseArgs(args);
+            Snapshot snapshot = loadSnapshot(config.snapshotPath());
             McpJsonMapper mapper = McpJsonDefaults.getMapper();
-            McpServer server = createServer(snapshot, mapper);
+            McpServer server = createServer(snapshot, mapper, config.maxResponseBytes());
             StdioMcpTransport transport = new StdioMcpTransport(server, mapper);
             try {
                 transport.start().block();
@@ -36,13 +36,17 @@ public final class GhostMapMcpServer {
             }
         } catch (IllegalArgumentException | IOException exception) {
             System.err.println("ghostmap-mcp: " + exception.getMessage());
-            System.err.println("usage: java -jar ghostmap-mcp-all.jar --snapshot <snapshot.ghostmap.json>");
+            System.err.println("usage: java -jar ghostmap-mcp-all.jar --snapshot <snapshot.ghostmap.json> [--max-bytes <bytes>]");
             System.exit(2);
         }
     }
 
     static McpServer createServer(Snapshot snapshot, McpJsonMapper mapper) {
-        GhostMapToolRepository tools = new GhostMapToolRepository(new SnapshotIndex(snapshot));
+        return createServer(snapshot, mapper, McpSupport.DEFAULT_MAX_RESPONSE_BYTES);
+    }
+
+    static McpServer createServer(Snapshot snapshot, McpJsonMapper mapper, int maxResponseBytes) {
+        GhostMapToolRepository tools = new GhostMapToolRepository(new SnapshotIndex(snapshot), maxResponseBytes);
         return McpServer.builder()
                 .serverInfo(McpSchema.Implementation.builder("ghostmap-mcp", VERSION).build())
                 .instructions("Read-only evidence-graded queries over the loaded Ghost Map snapshot.")
@@ -64,9 +68,38 @@ public final class GhostMapMcpServer {
     }
 
     static Path snapshotPath(String[] args) {
-        if (args == null || args.length != 2 || !"--snapshot".equals(args[0]) || args[1].isBlank()) {
-            throw new IllegalArgumentException("exactly --snapshot <path> is required");
+        return parseArgs(args).snapshotPath();
+    }
+
+    static ServerConfig parseArgs(String[] args) {
+        if (args == null || args.length == 0) {
+            throw new IllegalArgumentException("--snapshot <path> is required");
         }
-        return Path.of(args[1]);
+        Path snapshot = null;
+        int maxBytes = McpSupport.DEFAULT_MAX_RESPONSE_BYTES;
+        for (int index = 0; index < args.length; index++) {
+            String arg = args[index];
+            if ("--snapshot".equals(arg) && index + 1 < args.length && !args[index + 1].isBlank()) {
+                snapshot = Path.of(args[++index]);
+            } else if ("--max-bytes".equals(arg) && index + 1 < args.length) {
+                try {
+                    maxBytes = Integer.parseInt(args[++index]);
+                } catch (NumberFormatException exception) {
+                    throw new IllegalArgumentException("--max-bytes must be an integer");
+                }
+                if (maxBytes < 256) {
+                    throw new IllegalArgumentException("--max-bytes must be at least 256");
+                }
+            } else {
+                throw new IllegalArgumentException("unexpected or incomplete option: " + arg);
+            }
+        }
+        if (snapshot == null) {
+            throw new IllegalArgumentException("--snapshot <path> is required");
+        }
+        return new ServerConfig(snapshot, maxBytes);
+    }
+
+    record ServerConfig(Path snapshotPath, int maxResponseBytes) {
     }
 }

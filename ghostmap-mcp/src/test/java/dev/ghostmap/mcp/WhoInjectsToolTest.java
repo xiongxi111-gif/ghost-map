@@ -59,14 +59,16 @@ class WhoInjectsToolTest {
     private static final String CLASS_HASH = "sha256:" + "2".repeat(64);
 
     @Test
-    void listsOnlyWhoInjectsWithInputAndOutputSchemas() {
+    void listsAllDesignToolsIncludingWhoInjectsWithInputAndOutputSchemas() {
         GhostMapToolRepository repository = repository();
 
         ToolsPage page = repository.list(null, null);
 
-        assertEquals(1, page.tools().size());
-        McpSchema.Tool definition = page.tools().getFirst();
-        assertEquals("who_injects", definition.name());
+        assertEquals(11, page.tools().size());
+        McpSchema.Tool definition = page.tools().stream()
+                .filter(tool -> "who_injects".equals(tool.name()))
+                .findFirst()
+                .orElseThrow();
         assertEquals(List.of("beanOrType"), definition.inputSchema().get("required"));
         assertNotNull(definition.outputSchema());
         Map<?, ?> properties = assertInstanceOf(Map.class, definition.outputSchema().get("properties"));
@@ -74,7 +76,8 @@ class WhoInjectsToolTest {
         assertTrue(properties.containsKey("codeVersion"));
         assertTrue(properties.containsKey("chains"));
         assertNotNull(repository.find(null, "who_injects"));
-        assertNull(repository.find(null, "get_callers"));
+        assertNotNull(repository.find(null, "get_callers"));
+        assertNull(repository.find(null, "nonexistent_tool"));
     }
 
     @Test
@@ -181,8 +184,13 @@ class WhoInjectsToolTest {
             });
             Map<?, ?> rpcResult = assertInstanceOf(Map.class, json.get("result"));
             List<?> tools = assertInstanceOf(List.class, rpcResult.get("tools"));
-            assertEquals("who_injects", assertInstanceOf(Map.class, tools.getFirst()).get("name"));
-            assertTrue(assertInstanceOf(Map.class, tools.getFirst()).containsKey("inputSchema"));
+            assertEquals(11, tools.size());
+            Map<?, ?> whoInjectsTool = tools.stream()
+                    .map(Map.class::cast)
+                    .filter(tool -> "who_injects".equals(tool.get("name")))
+                    .findFirst()
+                    .orElseThrow();
+            assertTrue(whoInjectsTool.containsKey("inputSchema"));
 
             String call = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{"
                     + "\"name\":\"who_injects\",\"arguments\":{\"beanOrType\":\"childClient\"},"

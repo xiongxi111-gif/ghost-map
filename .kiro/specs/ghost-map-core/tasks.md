@@ -61,7 +61,7 @@ Dates below are Beijing dates. Each task lists the requirements it satisfies.
 - [x] 16. Card builder + JSON-schema validation; gaps for UNRESOLVED; code version on every card
   - card properties: viaEdge exists, valid order, gaps inside hops
   - _Requirements: 7.2, 7.4–7.6_
-- [ ] 17. MCP server (stdio): all tools in design.md, truncation, structured errors; register in `.kiro/settings/mcp.json`
+- [x] 17. MCP server (stdio): all tools in design.md, truncation, structured errors; register in `.kiro/settings/mcp.json`
   - _Requirements: 8.1–8.4_
 
 ## M5 — Web UI + deploy (Dec 1–2)

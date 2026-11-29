@@ -2,9 +2,26 @@
   "mcpServers": {
     "ghostmap": {
       "command": "java",
-      "args": ["-jar", "ghostmap-mcp/build/libs/ghostmap-mcp-all.jar", "--snapshot", "snapshots/haunted-house.ghostmap.json"],
-      "disabled": true,
-      "autoApprove": ["ghostmap_status", "find_symbol", "get_callees", "get_callers", "get_edge_evidence"]
+      "args": [
+        "-jar",
+        "ghostmap-mcp/target/ghostmap-mcp-all.jar",
+        "--snapshot",
+        "snapshots/haunted-house.ghostmap.json"
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "ghostmap_status",
+        "find_symbol",
+        "get_callees",
+        "get_callers",
+        "get_edge_evidence",
+        "list_entrypoints",
+        "get_transaction_card",
+        "list_unresolved",
+        "blind_spot_report",
+        "explain_path",
+        "who_injects"
+      ]
     }
   }
 }

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { buildGitHubLineUrl, evidenceLocation, formatLocationLabel } from "../model/githubLinks";
 import type {
   CodeVersion,
@@ -23,11 +24,12 @@ interface EvidencePanelProps {
   onChangeTab: (tab: DetailTab) => void;
   onFocusNode: (nodeId: string) => void;
   onFocusEdge: (edgeId: string) => void;
+  onCollapse: () => void;
 }
 
 const CAUSE_LABELS: Record<MissingCause, string> = {
   AST_VISIBLE: "Visible to AST",
-  LOMBOK_GENERATED: "Lombok / generated member",
+  LOMBOK_GENERATED: "Lombok / generated",
   SPRING_WIRING: "Spring XML / DI wiring",
   UNRESOLVED_SITE: "Unresolved dynamic site",
   RUNTIME_PHANTOM: "Runtime-only phantom",
@@ -45,38 +47,50 @@ export function EvidencePanel({
   onChangeTab,
   onFocusNode,
   onFocusEdge,
+  onCollapse,
 }: EvidencePanelProps) {
   const nodesById = new Map(snapshot.nodes.map((node) => [node.id, node]));
 
   return (
     <aside className="pane detail-pane" aria-label="Transaction card and evidence inspector">
-      <div className="tab-bar" role="tablist">
+      <div className="pane-top-bar">
+        <div className="pane-tabs" role="tablist" aria-label="Inspector views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "CARD"}
+            className={`tab-btn${activeTab === "CARD" ? " is-active" : ""}`}
+            onClick={() => onChangeTab("CARD")}
+          >
+            Card
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "EVIDENCE"}
+            className={`tab-btn${activeTab === "EVIDENCE" ? " is-active" : ""}`}
+            onClick={() => onChangeTab("EVIDENCE")}
+          >
+            Evidence
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "MISSED"}
+            className={`tab-btn${activeTab === "MISSED" ? " is-active" : ""}`}
+            onClick={() => onChangeTab("MISSED")}
+          >
+            AST Missed <span className="tab-count">{modeDiff.missedByAstCount}</span>
+          </button>
+        </div>
         <button
           type="button"
-          role="tab"
-          aria-selected={activeTab === "CARD"}
-          className={`tab-btn${activeTab === "CARD" ? " is-active" : ""}`}
-          onClick={() => onChangeTab("CARD")}
+          className="icon-btn"
+          title="Collapse Inspector panel (shortcut: ])"
+          aria-label="Collapse right panel"
+          onClick={onCollapse}
         >
-          Card
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "EVIDENCE"}
-          className={`tab-btn${activeTab === "EVIDENCE" ? " is-active" : ""}`}
-          onClick={() => onChangeTab("EVIDENCE")}
-        >
-          Evidence
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "MISSED"}
-          className={`tab-btn${activeTab === "MISSED" ? " is-active" : ""}`}
-          onClick={() => onChangeTab("MISSED")}
-        >
-          AST Missed ({modeDiff.missedByAstCount})
+          »
         </button>
       </div>
 
@@ -136,10 +150,10 @@ function CardView({
       : [];
     return (
       <div className="card-section">
-        <h3>{node ? shortNodeLabel(node, node.id) : "No entry selected"}</h3>
-        <p className="muted">
+        <h3 className="card-title">{node ? shortNodeLabel(node, node.id) : "No entry selected"}</h3>
+        <p className="panel-hint">
           No pre-built transaction card was bundled for this entry. Inspect its outgoing edges
-          below or select an edge in the graph for layer evidence.
+          below or click any edge in the graph for layer evidence.
         </p>
         {node?.loc && (
           <GitHubLink codeVersion={snapshot.codeVersion} loc={node.loc} />
@@ -155,7 +169,9 @@ function CardView({
                 <span className={`badge badge-status-${edge.status.toLowerCase()}`}>
                   {edge.status}
                 </span>
-                <span>{edge.to ? shortId(edge.to) : "? UNRESOLVED"}</span>
+                <span className="truncate-text">
+                  {edge.to ? shortId(edge.to) : "? UNRESOLVED"}
+                </span>
                 <span className="muted">{Math.round(edge.confidence * 100)}%</span>
               </button>
             </li>
@@ -168,36 +184,45 @@ function CardView({
   return (
     <div className="card-section">
       <div className="card-head">
-        <span className={`badge badge-kind-${card.entry.kind.toLowerCase()}`}>
-          {card.entry.kind}
-        </span>
+        <div className="card-head-top">
+          <span className={`badge badge-kind-${card.entry.kind.toLowerCase()}`}>
+            {card.entry.kind === "XML_MAPPING" ? "XML" : card.entry.kind}
+          </span>
+          <div className="version-strip">
+            <code title={`Git commit ${card.codeVersion.commit}`}>
+              {card.codeVersion.commit.slice(0, 7)}
+            </code>
+            {card.codeVersion.dirty && <span className="badge badge-gap">dirty</span>}
+            <code title={card.snapshotId}>snap {card.snapshotId.slice(7, 13)}</code>
+          </div>
+        </div>
         <h3 className="card-title" title={card.entry.trigger}>
           {card.entry.trigger.includes(".")
             ? card.entry.trigger.split(".").slice(-1)[0]
             : card.entry.trigger}
         </h3>
-        <div className="version-strip">
-          <code>commit {card.codeVersion.commit.slice(0, 7)}</code>
-          {card.codeVersion.dirty && <span className="badge badge-gap">dirty</span>}
-          <code title={card.snapshotId}>snap {card.snapshotId.slice(7, 15)}</code>
-        </div>
       </div>
 
       <div className="card-summary-bar">
-        <span>
-          <strong>{card.summary.hopCount}</strong> hops
-        </span>
-        <span>
-          min conf <strong>{Math.round(card.summary.minConfidence * 100)}%</strong>
-        </span>
-        <span>
-          <strong>{card.gaps.length}</strong> gap{card.gaps.length === 1 ? "" : "s"}
-        </span>
+        <div className="card-metric">
+          <strong>{card.summary.hopCount}</strong>
+          <span>hops</span>
+        </div>
+        <div className="card-metric">
+          <strong>{Math.round(card.summary.minConfidence * 100)}%</strong>
+          <span>min conf</span>
+        </div>
+        <div className="card-metric">
+          <strong className={card.gaps.length > 0 ? "text-gap" : undefined}>
+            {card.gaps.length}
+          </strong>
+          <span>gap{card.gaps.length === 1 ? "" : "s"}</span>
+        </div>
       </div>
 
       {card.summary.touches.length > 0 && (
         <div className="touches-box">
-          <span className="section-kicker">Touches</span>
+          <span className="section-kicker">Data / External Touches</span>
           <div className="chip-row">
             {card.summary.touches.map((touch) => (
               <span key={touch} className="pill pill-ecto">
@@ -220,7 +245,7 @@ function CardView({
                   className="text-btn"
                   onClick={() => onFocusNode(`ghost:${gap.siteId}`)}
                 >
-                  Locate ghost
+                  Locate on graph
                 </button>
               </div>
               <div className="gap-site">
@@ -230,7 +255,7 @@ function CardView({
               <GitHubLink codeVersion={card.codeVersion} loc={gap.loc} />
               {gap.phantomsObserved && gap.phantomsObserved.length > 0 && (
                 <div className="gap-phantoms">
-                  <span className="text-ecto">Runtime phantom observed:</span>
+                  <span className="text-ecto">Observed at runtime:</span>
                   {gap.phantomsObserved.map((targetId) => (
                     <button
                       key={targetId}
@@ -249,21 +274,23 @@ function CardView({
       )}
 
       <div className="hops-box">
-        <div className="section-kicker">Execution Hops</div>
+        <div className="hops-header">
+          <span className="section-kicker">Execution Hops</span>
+          <span className="muted hops-hint">Click a hop to locate it</span>
+        </div>
         <ol className="hop-list">
-          {card.hops.map((hop) => (
+          {card.hops.map((hop, index) => (
             <li
               key={`${hop.seq}-${hop.nodeId}`}
               className="hop-card"
-              style={{ marginLeft: `${Math.min(hop.depth, 4) * 10}px` }}
+              style={{ marginLeft: `${Math.min(hop.depth, 3) * 8}px` }}
             >
               <div className="hop-top">
-                <span className={`badge badge-role-${hop.role.toLowerCase()}`}>
-                  {hop.role}
-                </span>
+                <span className="hop-step">{index + 1}</span>
                 <button
                   type="button"
                   className="hop-node-btn"
+                  title={hop.nodeId}
                   onClick={() => onFocusNode(hop.nodeId)}
                 >
                   {shortNodeLabel(nodesById.get(hop.nodeId), hop.nodeId)}
@@ -273,6 +300,9 @@ function CardView({
 
               <div className="hop-meta">
                 <div className="chip-row">
+                  <span className={`badge badge-role-${hop.role.toLowerCase()}`}>
+                    {hop.role}
+                  </span>
                   {hop.provenance.map((layer) => (
                     <span key={layer} className={`layer-chip layer-${layer.toLowerCase()}`}>
                       {layer}
@@ -285,7 +315,7 @@ function CardView({
                     className="text-btn"
                     onClick={() => onFocusEdge(hop.viaEdge!)}
                   >
-                    Edge evidence
+                    Evidence
                   </button>
                 )}
               </div>
@@ -334,7 +364,7 @@ function SelectedEvidenceView({
           <span className="pill">{selectedEdge.kind}</span>
           <span className="pill">{selectedEdge.dispatch}</span>
           <span className="pill">
-            conf {Math.round(selectedEdge.confidence * 100)}%
+            {Math.round(selectedEdge.confidence * 100)}% conf
           </span>
         </div>
 
@@ -363,7 +393,7 @@ function SelectedEvidenceView({
         </div>
 
         <div className="kv-row">
-          <span className="section-kicker">Provenance</span>
+          <span className="section-kicker">Observed By Layers</span>
           <div className="chip-row">
             {selectedEdge.provenance.map((layer) => (
               <span key={layer} className={`layer-chip layer-${layer.toLowerCase()}`}>
@@ -374,7 +404,7 @@ function SelectedEvidenceView({
         </div>
 
         <div className="kv-row">
-          <span className="section-kicker">Join Rules</span>
+          <span className="section-kicker">Join Policy Rules</span>
           <div className="chip-row">
             {selectedEdge.rules.map((rule) => (
               <code key={rule} className="pill">
@@ -439,57 +469,70 @@ function SelectedEvidenceView({
           {role && <span className="badge badge-role-service">{role}</span>}
           {generated && <span className="badge badge-gap">generated=true</span>}
         </div>
-        <h3>{shortNodeLabel(selectedNode, selectedNode.id)}</h3>
+        <h3 className="card-title">{shortNodeLabel(selectedNode, selectedNode.id)}</h3>
         <code className="id-block">{selectedNode.id}</code>
         {selectedNode.loc && (
           <GitHubLink codeVersion={snapshot.codeVersion} loc={selectedNode.loc} />
         )}
 
         <div className="section-kicker">Outgoing Edges ({outgoing.length})</div>
-        <ul className="compact-edge-list">
-          {outgoing.slice(0, 20).map((edge) => (
-            <li key={edge.id}>
-              <button
-                type="button"
-                className="link-row-btn"
-                onClick={() => onFocusEdge(edge.id)}
-              >
-                <span className={`badge badge-status-${edge.status.toLowerCase()}`}>
-                  {edge.status}
-                </span>
-                <span>{edge.to ? shortId(edge.to) : "? UNRESOLVED"}</span>
-                <span className="muted">{Math.round(edge.confidence * 100)}%</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {outgoing.length > 0 ? (
+          <ul className="compact-edge-list">
+            {outgoing.slice(0, 20).map((edge) => (
+              <li key={edge.id}>
+                <button
+                  type="button"
+                  className="link-row-btn"
+                  onClick={() => onFocusEdge(edge.id)}
+                >
+                  <span className={`badge badge-status-${edge.status.toLowerCase()}`}>
+                    {edge.status}
+                  </span>
+                  <span className="truncate-text">
+                    {edge.to ? shortId(edge.to) : "? UNRESOLVED"}
+                  </span>
+                  <span className="muted">{Math.round(edge.confidence * 100)}%</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No outgoing edges from this node.</p>
+        )}
 
         <div className="section-kicker">Incoming Edges ({incoming.length})</div>
-        <ul className="compact-edge-list">
-          {incoming.slice(0, 20).map((edge) => (
-            <li key={edge.id}>
-              <button
-                type="button"
-                className="link-row-btn"
-                onClick={() => onFocusEdge(edge.id)}
-              >
-                <span className={`badge badge-status-${edge.status.toLowerCase()}`}>
-                  {edge.status}
-                </span>
-                <span>{shortId(edge.from)}</span>
-                <span className="muted">{Math.round(edge.confidence * 100)}%</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {incoming.length > 0 ? (
+          <ul className="compact-edge-list">
+            {incoming.slice(0, 20).map((edge) => (
+              <li key={edge.id}>
+                <button
+                  type="button"
+                  className="link-row-btn"
+                  onClick={() => onFocusEdge(edge.id)}
+                >
+                  <span className={`badge badge-status-${edge.status.toLowerCase()}`}>
+                    {edge.status}
+                  </span>
+                  <span className="truncate-text">{shortId(edge.from)}</span>
+                  <span className="muted">{Math.round(edge.confidence * 100)}%</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No incoming edges to this node.</p>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="empty-state">
-      Click any node or edge in the séance graph to inspect its provenance, join rules, and
-      per-layer evidence.
+    <div className="empty-state-box">
+      <strong>Inspect any node or edge</strong>
+      <p className="muted">
+        Click a node or edge directly in the graph—or click <em>Evidence</em> on a hop in the
+        Card tab—to inspect its provenance layers, join rules, and source snippets.
+      </p>
     </div>
   );
 }
@@ -501,6 +544,8 @@ function AstMissedView({
   modeDiff: ModeDiffSummary;
   onFocusEdge: (edgeId: string) => void;
 }) {
+  const [selectedCause, setSelectedCause] = useState<MissingCause | "ALL">("ALL");
+
   const causes: MissingCause[] = [
     "LOMBOK_GENERATED",
     "SPRING_WIRING",
@@ -509,29 +554,51 @@ function AstMissedView({
     "BYTECODE_ONLY",
   ];
 
+  const activeCause =
+    selectedCause !== "ALL" && (modeDiff.byMissingCause[selectedCause] ?? 0) === 0
+      ? "ALL"
+      : selectedCause;
+
+  const visibleMissed =
+    activeCause === "ALL"
+      ? modeDiff.missedEdges
+      : modeDiff.missedEdges.filter((item) => item.cause === activeCause);
+
   return (
     <div className="missed-section">
-      <p className="muted">
-        AST-only (L1 source parsing) saw <strong>{modeDiff.astEdges}</strong> of{" "}
+      <p className="panel-hint">
+        Source-only AST saw <strong>{modeDiff.astEdges}</strong> of{" "}
         <strong>{modeDiff.totalEdges}</strong> eligible edges, missing{" "}
         <strong className="text-gap">{modeDiff.missedByAstCount}</strong> edges recovered by
-        Ghost Map&apos;s bytecode, wiring, and runtime layers.
+        Ghost Map&apos;s bytecode, wiring, and runtime layers. Click any row to locate it.
       </p>
 
-      <div className="chip-row">
+      <div className="chip-row" role="group" aria-label="Filter missed edges by cause">
+        <button
+          type="button"
+          className={`filter-chip${activeCause === "ALL" ? " is-active" : ""}`}
+          onClick={() => setSelectedCause("ALL")}
+        >
+          All ({modeDiff.missedByAstCount})
+        </button>
         {causes.map((cause) => {
           const count = modeDiff.byMissingCause[cause] ?? 0;
           if (count === 0) return null;
           return (
-            <span key={cause} className="pill pill-alert">
-              {CAUSE_LABELS[cause]}: {count}
-            </span>
+            <button
+              key={cause}
+              type="button"
+              className={`filter-chip${activeCause === cause ? " is-active" : ""}`}
+              onClick={() => setSelectedCause(activeCause === cause ? "ALL" : cause)}
+            >
+              {CAUSE_LABELS[cause]} ({count})
+            </button>
           );
         })}
       </div>
 
       <ul className="missed-list">
-        {modeDiff.missedEdges.slice(0, 80).map(({ edge, cause, fromLabel, toLabel }) => (
+        {visibleMissed.slice(0, 80).map(({ edge, cause, fromLabel, toLabel }) => (
           <li key={edge.id}>
             <button
               type="button"
@@ -551,6 +618,9 @@ function AstMissedView({
           </li>
         ))}
       </ul>
+      {visibleMissed.length > 80 && (
+        <p className="muted">Showing first 80 of {visibleMissed.length} missed edges.</p>
+      )}
     </div>
   );
 }

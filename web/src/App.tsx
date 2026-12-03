@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { EntrySidebar } from "./components/EntrySidebar";
 import { EvidencePanel, type DetailTab } from "./components/EvidencePanel";
+import { FiltersPopover } from "./components/FiltersPopover";
+import { HelpModal } from "./components/HelpModal";
 import { SeanceGraph } from "./components/SeanceGraph";
 import type { GraphScope, Snapshot, TransactionCard, ViewMode } from "./model/types";
 import {
@@ -8,10 +10,24 @@ import {
   extractEntryList,
   toCytoscapeElements,
 } from "./model/viewModel";
+import {
+  DEFAULT_FILTER_VALUES,
+  createInitialPanelsState,
+  isCanvasExpanded,
+  openLeftTab,
+  openRightPanel,
+  resolveDefaultScope,
+  toggleExpandCanvas,
+  toggleLeftPanel,
+  toggleRightPanel,
+  type GraphFilterValues,
+  type WorkspacePanelsState,
+} from "./model/workspaceState";
 
 const DEFAULT_TARGETS_URL = "./data/targets.json";
 const DEFAULT_SNAPSHOT_URL = "./data/haunted-house.ghostmap.json";
 const DEFAULT_CARDS_URL = "./data/haunted-house.cards.json";
+const QUICKSTART_STORAGE_KEY = "ghostmap.quickstart.dismissed.v1";
 
 interface DemoTarget {
   id: string;
@@ -28,6 +44,15 @@ interface TargetsManifest {
   targets: DemoTarget[];
 }
 
+function readQuickStartDismissed(): boolean {
+  try {
+    return typeof window !== "undefined" &&
+      window.localStorage?.getItem(QUICKSTART_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
   const [targets, setTargets] = useState<DemoTarget[]>([]);
   const [activeTargetId, setActiveTargetId] = useState<string>("haunted-house");
@@ -38,16 +63,27 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   const [mode, setMode] = useState<ViewMode>("GHOST_MAP");
-  const [scope, setScope] = useState<GraphScope>("ALL");
-  const [includeTests, setIncludeTests] = useState(false);
-  const [includeStructural, setIncludeStructural] = useState(false);
-  const [minConfidence, setMinConfidence] = useState(0);
+  const [scope, setScope] = useState<GraphScope>("ENTRY");
+  const [filters, setFilters] = useState<GraphFilterValues>(DEFAULT_FILTER_VALUES);
+
+  const [panels, setPanels] = useState<WorkspacePanelsState>(() =>
+    createInitialPanelsState(
+      typeof window !== "undefined" ? window.innerWidth : undefined,
+    ),
+  );
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [quickStartDismissed, setQuickStartDismissed] = useState<boolean>(
+    readQuickStartDismissed,
+  );
 
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>("CARD");
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const [fitNonce, setFitNonce] = useState(0);
+
   const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
@@ -62,6 +98,45 @@ export function App() {
     media.addEventListener("change", listener);
     return () => media.removeEventListener("change", listener);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
+
+      if (event.key === "[") {
+        event.preventDefault();
+        setPanels((prev) => toggleLeftPanel(prev));
+      } else if (event.key === "]") {
+        event.preventDefault();
+        setPanels((prev) => toggleRightPanel(prev));
+      } else if (event.key === "f" || event.key === "F") {
+        event.preventDefault();
+        setPanels((prev) => toggleExpandCanvas(prev));
+      } else if (event.key === "0") {
+        event.preventDefault();
+        setFitNonce((n) => n + 1);
+      } else if (event.key === "?") {
+        event.preventDefault();
+        setHelpOpen((open) => !open);
+      } else if (event.key === "Escape") {
+        if (helpOpen) {
+          setHelpOpen(false);
+        } else if (filtersOpen) {
+          setFiltersOpen(false);
+        } else {
+          setSelectedNodeId(null);
+          setSelectedEdgeId(null);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [helpOpen, filtersOpen]);
 
   async function fetchTarget(
     snapUrl: string,
@@ -181,10 +256,16 @@ export function App() {
     const list = extractEntryList(nextSnapshot, nextCards);
     const firstEntry = list[0]?.id ?? null;
     setSelectedEntryId(firstEntry);
+    setScope(resolveDefaultScope(list.length));
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
     setActiveTab("CARD");
   }
+
+  const activeTarget = useMemo(
+    () => targets.find((item) => item.id === activeTargetId) ?? null,
+    [targets, activeTargetId],
+  );
 
   const entries = useMemo(
     () => (snapshot ? extractEntryList(snapshot, cards) : []),
@@ -203,29 +284,20 @@ export function App() {
       scope,
       selectedEntryId,
       selectedCard,
-      includeTests,
-      includeStructural,
-      minConfidence,
+      includeTests: filters.includeTests,
+      includeStructural: filters.includeStructural,
+      minConfidence: filters.minConfidence,
     });
-  }, [
-    snapshot,
-    mode,
-    scope,
-    selectedEntryId,
-    selectedCard,
-    includeTests,
-    includeStructural,
-    minConfidence,
-  ]);
+  }, [snapshot, mode, scope, selectedEntryId, selectedCard, filters]);
 
   const modeDiff = useMemo(() => {
     if (!snapshot) return null;
     return computeModeDiff(snapshot, {
-      includeTests,
-      includeStructural,
-      minConfidence,
+      includeTests: filters.includeTests,
+      includeStructural: filters.includeStructural,
+      minConfidence: filters.minConfidence,
     });
-  }, [snapshot, includeTests, includeStructural, minConfidence]);
+  }, [snapshot, filters]);
 
   const selectedNode = useMemo(
     () => (snapshot && selectedNodeId ? snapshot.nodes.find((n) => n.id === selectedNodeId) ?? null : null),
@@ -246,6 +318,7 @@ export function App() {
   };
 
   const handleSelectNode = (nodeId: string) => {
+    setPanels((prev) => openRightPanel(prev));
     if (nodeId.startsWith("ghost:") && snapshot) {
       const siteId = nodeId.slice("ghost:".length);
       const unresolved = snapshot.edges.find(
@@ -264,6 +337,7 @@ export function App() {
   };
 
   const handleSelectEdge = (edgeId: string) => {
+    setPanels((prev) => openRightPanel(prev));
     setSelectedEdgeId(edgeId);
     setSelectedNodeId(null);
     setActiveTab("EVIDENCE");
@@ -272,6 +346,9 @@ export function App() {
   const handleFocusNode = (nodeId: string) => {
     if (nodeId.startsWith("ghost:") && mode === "AST_ONLY") {
       setMode("GHOST_MAP");
+    }
+    if (elements && !elements.nodes.some((el) => el.data.id === nodeId) && scope === "ENTRY") {
+      setScope("ALL");
     }
     setSelectedNodeId(nodeId);
     setSelectedEdgeId(null);
@@ -313,6 +390,15 @@ export function App() {
     }
   };
 
+  const handleDismissQuickStart = () => {
+    setQuickStartDismissed(true);
+    try {
+      window.localStorage?.setItem(QUICKSTART_STORAGE_KEY, "1");
+    } catch {
+      // Ignore storage failures in restricted browsing modes.
+    }
+  };
+
   if (loading) {
     return (
       <main className="status-screen">
@@ -331,25 +417,34 @@ export function App() {
     );
   }
 
+  const canvasExpanded = isCanvasExpanded(panels);
+  const workspaceClass = [
+    "seance-workspace",
+    panels.leftOpen ? "has-left" : "left-collapsed",
+    panels.rightOpen ? "has-right" : "right-collapsed",
+  ].join(" ");
+
   return (
     <div className={`seance-shell${reducedMotion ? " reduced-motion" : ""}`}>
       <header className="top-bar">
-        <div className="brand-block">
+        <div className="top-bar-left">
           <div className="brand-title">
             <span className="candle-dot" aria-hidden="true" />
             <h1>Ghost Map</h1>
-            <span className="brand-subtitle">séance room</span>
+            <span className="brand-subtitle">Séance Room</span>
           </div>
-          <div className="snapshot-meta">
+
+          <div className="target-picker">
             {targets.length > 0 ? (
               <>
                 <label className="sr-only" htmlFor="demo-target-select">
-                  Published demo target
+                  Demo codebase target
                 </label>
                 <select
                   id="demo-target-select"
-                  className="control-select"
+                  className="control-select target-select"
                   value={activeTargetId}
+                  title={activeTarget?.description ?? sourceLabel}
                   onChange={(event) => handleSelectDemoTarget(event.target.value)}
                 >
                   {targets.map((target) => (
@@ -365,20 +460,10 @@ export function App() {
             ) : (
               <span className="pill">{sourceLabel}</span>
             )}
-            <code className="pill" title={snapshot.codeVersion.commit}>
-              {snapshot.codeVersion.commit.slice(0, 7)}
-            </code>
-            <div className="chip-row" aria-label="Layers run">
-              {snapshot.layersRun.map((layer) => (
-                <span key={layer} className={`layer-chip layer-${layer.toLowerCase()}`}>
-                  {layer}
-                </span>
-              ))}
-            </div>
           </div>
         </div>
 
-        <div className="mode-controls">
+        <div className="top-bar-center">
           <div
             className="segmented-toggle"
             role="group"
@@ -389,6 +474,7 @@ export function App() {
               aria-pressed={mode === "AST_ONLY"}
               className={`seg-btn${mode === "AST_ONLY" ? " is-active-ast" : ""}`}
               onClick={() => setMode("AST_ONLY")}
+              title="Show only edges visible to L1 source-text AST parsing (baseline)"
             >
               AST-only (L1)
             </button>
@@ -397,81 +483,118 @@ export function App() {
               aria-pressed={mode === "GHOST_MAP"}
               className={`seg-btn${mode === "GHOST_MAP" ? " is-active-ghost" : ""}`}
               onClick={() => setMode("GHOST_MAP")}
+              title="Show all edges recovered by AST + Bytecode + Spring Wiring + Runtime"
             >
               Ghost Map (4 layers)
               <span className="delta-badge">+{modeDiff.missedByAstCount}</span>
             </button>
           </div>
+        </div>
 
-          <div className="filter-strip">
-            <label className="toggle-label">
-              <input
-                type="checkbox"
-                checked={scope === "ENTRY"}
-                onChange={(event) => setScope(event.target.checked ? "ENTRY" : "ALL")}
-              />
-              Focus entry
-            </label>
-            <label className="toggle-label">
-              <input
-                type="checkbox"
-                checked={!includeTests}
-                onChange={(event) => setIncludeTests(!event.target.checked)}
-              />
-              Hide tests
-            </label>
-            <label className="toggle-label">
-              <input
-                type="checkbox"
-                checked={includeStructural}
-                onChange={(event) => setIncludeStructural(event.target.checked)}
-              />
-              Hierarchy
-            </label>
-            <label className="slider-label">
-              Min conf {Math.round(minConfidence * 100)}%
-              <input
-                type="range"
-                min={0}
-                max={0.95}
-                step={0.05}
-                value={minConfidence}
-                onChange={(event) => setMinConfidence(Number(event.target.value))}
-              />
-            </label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              className="sr-only"
-              onChange={handleFileUpload}
-            />
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Load snapshot…
-            </button>
-          </div>
+        <div className="top-bar-right">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            onChange={handleFileUpload}
+          />
+
+          <FiltersPopover
+            open={filtersOpen}
+            snapshot={snapshot}
+            targetDescription={activeTarget?.description}
+            filters={filters}
+            onToggleOpen={() => setFiltersOpen((open) => !open)}
+            onClose={() => setFiltersOpen(false)}
+            onChangeFilters={setFilters}
+            onRequestFileUpload={() => fileInputRef.current?.click()}
+          />
+
+          <button
+            type="button"
+            className={`btn-ghost btn-help${helpOpen ? " is-active-btn" : ""}`}
+            onClick={() => setHelpOpen(true)}
+            title="How to use the Séance Room (shortcut: ?)"
+          >
+            ? Guide
+          </button>
         </div>
       </header>
 
-      <main className="seance-grid">
-        <EntrySidebar
-          entries={entries}
-          selectedEntryId={selectedEntryId}
-          report={snapshot.report}
-          modeDiff={modeDiff}
-          onSelectEntry={handleSelectEntry}
-        />
+      {!quickStartDismissed && !canvasExpanded && (
+        <div className="quickstart-strip" role="note" aria-label="Quick start guide">
+          <div className="quickstart-steps">
+            <span className="quickstart-label">Quick start</span>
+            <span>
+              <strong>1.</strong> Pick a target &amp; entry point
+            </span>
+            <span className="quickstart-sep" aria-hidden="true">
+              →
+            </span>
+            <span>
+              <strong>2.</strong> Flip <em>AST-only</em> vs <em>Ghost Map</em> to reveal hidden
+              calls
+            </span>
+            <span className="quickstart-sep" aria-hidden="true">
+              →
+            </span>
+            <span>
+              <strong>3.</strong> Click any edge or hop to inspect layer evidence
+            </span>
+          </div>
+          <div className="quickstart-actions">
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => setHelpOpen(true)}
+            >
+              Full guide
+            </button>
+            <button
+              type="button"
+              className="icon-btn icon-btn-xs"
+              aria-label="Dismiss quick start bar"
+              title="Dismiss quick start bar"
+              onClick={handleDismissQuickStart}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className={workspaceClass}>
+        {panels.leftOpen && (
+          <EntrySidebar
+            entries={entries}
+            selectedEntryId={selectedEntryId}
+            report={snapshot.report}
+            modeDiff={modeDiff}
+            activeTab={panels.leftTab}
+            onChangeTab={(tab) => setPanels((prev) => openLeftTab(prev, tab))}
+            onSelectEntry={handleSelectEntry}
+            onCollapse={() => setPanels((prev) => toggleLeftPanel(prev))}
+          />
+        )}
 
         <SeanceGraph
           elements={elements}
           mode={mode}
+          scope={scope}
+          hasEntries={entries.length > 0}
+          selectedEntryId={selectedEntryId}
           selectedId={selectedEdgeId ?? selectedNodeId}
           focusRequest={focusRequest}
+          fitNonce={fitNonce}
           reducedMotion={reducedMotion}
+          leftOpen={panels.leftOpen}
+          rightOpen={panels.rightOpen}
+          canvasExpanded={canvasExpanded}
+          onChangeScope={setScope}
+          onToggleLeft={() => setPanels((prev) => toggleLeftPanel(prev))}
+          onToggleRight={() => setPanels((prev) => toggleRightPanel(prev))}
+          onToggleExpand={() => setPanels((prev) => toggleExpandCanvas(prev))}
           onSelectNode={handleSelectNode}
           onSelectEdge={handleSelectEdge}
           onClearSelection={() => {
@@ -480,19 +603,24 @@ export function App() {
           }}
         />
 
-        <EvidencePanel
-          snapshot={snapshot}
-          selectedCard={selectedCard}
-          selectedEntryId={selectedEntryId}
-          selectedNode={selectedNode}
-          selectedEdge={selectedEdge}
-          modeDiff={modeDiff}
-          activeTab={activeTab}
-          onChangeTab={setActiveTab}
-          onFocusNode={handleFocusNode}
-          onFocusEdge={handleFocusEdge}
-        />
+        {panels.rightOpen && (
+          <EvidencePanel
+            snapshot={snapshot}
+            selectedCard={selectedCard}
+            selectedEntryId={selectedEntryId}
+            selectedNode={selectedNode}
+            selectedEdge={selectedEdge}
+            modeDiff={modeDiff}
+            activeTab={activeTab}
+            onChangeTab={setActiveTab}
+            onFocusNode={handleFocusNode}
+            onFocusEdge={handleFocusEdge}
+            onCollapse={() => setPanels((prev) => toggleRightPanel(prev))}
+          />
+        )}
       </main>
+
+      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }
